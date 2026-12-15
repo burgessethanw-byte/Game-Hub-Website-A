@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<!--
+  AI HANDOFF NOTES — GAME HUB LINKS (index.html)
+  Project: A three-page static website. This page is the Game Hub Links; the companion pages are misc.html and natives.html.
+
+  OWNER / WORKFLOW
+  - The site is maintained with the user. Make requested changes to the supplied current files, then return the updated downloadable file(s).
+  - Preserve the existing visual design, layout, navigation, and working behavior unless the user asks for a change.
+  - Do not replace this site with newly invented games. The user wants links to existing online games.
+  - DOWNLOAD FILENAME RULE: When returning an updated download, keep the original filename exactly as supplied (for this page, index.html). Never rename it to names like index_fixed.html, index_updated.html, or add suffixes. If needed, place the file in a separate folder while keeping the filename itself unchanged.
+
+  GAME-LINK RULES
+  - Add individual/standalone games hosted on their own websites.
+  - Do NOT add individual games hosted on Coolmath Games. Keep the main CoolMathGames portal link if it is already present.
+  - Do NOT add other multi-game portals (for example, Poki or CrazyGames) as substitutes for standalone games.
+  - Do not duplicate a game or link already present. Check the existing cards before adding anything.
+  - Use the official game/site link where possible; do not invent URLs.
+
+  CATEGORIES / STATUS
+  - Each game is an <a class="card"> inside #grid. data-cat controls its category; multiple categories may be comma-separated.
+  - data-sub sets a Knowledge subcategory. The "All Knowledge", "Puzzle", and "Strategy" sub-tabs must appear ONLY when the Knowledge category is selected, never under All or another category.
+  - data-blocked="true" marks a blocked game. The JavaScript adds a 🚫 badge and the status filter can show All, Unblocked, or Blocked.
+  - data-recommended="true" marks a creator-recommended site. The JavaScript adds a "Recommended by creator" badge inside the card. Keep it contained within its own card and do not let it overlap neighboring cards, logos, or descriptions.
+  - When the user reports a game is blocked, mark that existing card with data-blocked="true". Do not delete it. When they report it works, remove that attribute.
+  - Current category conventions include: Cookie Clicker = Idle; Minesweeper = Knowledge with data-sub="Puzzle".
+  - Ordering rule: put all unblocked games first, ordered by popularity (most popular first). Put every blocked game after all unblocked games, at the bottom; order blocked games by popularity too when practical.
+  - User-reported blocked games among the added standalone games: Tetris, Minesweeper, Slither.io, and Cookie Clicker. QWOP is NOT blocked.
+  - Multiplayer and Mash ups tags are white and always sit at the bottom-left of their cards. Keep the tag placement consistent.
+  - Card offset/shadow color follows its category tag colors. Mash ups = black. Multiplayer = white. Other tag colors remain consistent by tag, including Puzzle and Skill.
+  - The Uber Game is Knowledge with data-sub="Puzzle".
+  - Do not change category assignments without a reason or the user's instruction.
+
+  ADDING A GAME
+  - Copy an existing complete card, then update href, title, description, icon, --c color, data-img, and data-cat (plus data-sub if appropriate).
+  - Use target="_blank" and rel="noopener noreferrer" for external links, matching the existing cards.
+  - Keep blocked/unblocked section comments accurate if moving or adding cards.
+  - The JavaScript builds category filters from the cards automatically; update the `order` array only if a new category needs a deliberate position.
+
+  IMPORTANT
+  - Do not change misc.html while working on Game Hub Links unless asked.
+  - Test that search, category filters, subcategory filters, status filters, page navigation, and card links still work after edits.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Game Hub Links</title>
+  <meta name="description" content="A list of school-friendly games and puzzle sites.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    /* ---------- Colors (change these to re-theme the whole site) ---------- */
+    :root{
+      --bg:#eef0ff;
+      --ink:#16162a;
+      --muted:#575a7d;
+      --card:#ffffff;
+      --edge:#16162a;     /* outline color */
+      --pop:#16162a;      /* offset shadow color */
+      --focus:#7b61ff;
+    }
+    @media (prefers-color-scheme: dark){
+      :root{
+        --bg:#12131f;
+        --ink:#f3f3ff;
+        --muted:#a8acd0;
+        --card:#1d1f35;
+        --edge:#f3f3ff;
+        --pop:#7b61ff;
+        --focus:#ffd23f;
+      }
+    }
+
+    *{ box-sizing:border-box; }
+    html{ scroll-behavior:smooth; }
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--ink);
+      font-family:'DM Sans', system-ui, sans-serif;
+      line-height:1.5;
+    }
+    .wrap{ max-width:1000px; margin:0 auto; padding:48px 20px 60px; }
+
+    .nav{ display:flex; flex-wrap:wrap; gap:10px; margin:0 0 18px; }
+    .nav-link{
+      display:inline-block;
+      text-decoration:none;
+      font-weight:700;
+      font-size:14.5px;
+      padding:7px 15px;
+      color:var(--ink);
+      background:var(--card);
+      border:2.5px solid var(--edge);
+      border-radius:999px;
+      box-shadow:3px 3px 0 var(--edge);
+    }
+    .nav-link:hover{ transform:translate(-1px,-1px); box-shadow:4px 4px 0 var(--edge); }
+    .nav-link.active{ background:var(--ink); color:var(--bg); }
+
+    /* ---------- Top section ---------- */
+    h1{
+      font-family:'Fredoka', 'DM Sans', sans-serif;
+      font-weight:700;
+      font-size:clamp(44px, 9vw, 84px);
+      line-height:1;
+      margin:0 0 12px;
+      letter-spacing:-0.01em;
+    }
+    .intro{ font-size:18px; color:var(--muted); max-width:46ch; margin:0 0 6px; }
+    .byline{ font-size:15px; font-weight:700; color:var(--ink); margin:0 0 28px; }
+
+    .search{
+      display:block;
+      width:100%;
+      font:inherit;
+      font-size:20px;
+      padding:16px 20px;
+      color:var(--ink);
+      background:var(--card);
+      border:3px solid var(--edge);
+      border-radius:14px;
+      box-shadow:6px 6px 0 var(--pop);
+    }
+    .search::placeholder{ color:var(--muted); }
+    .search:focus-visible, .chip:focus-visible, .card:focus-visible, .nav-link:focus-visible{
+      outline:4px solid var(--focus);
+      outline-offset:3px;
+    }
+
+    .chips{ display:flex; flex-wrap:wrap; gap:10px; margin:26px 0 10px; }
+    .chips.status{ margin:0 0 14px; }
+    .chip{
+      font:inherit;
+      font-weight:700;
+      font-size:15px;
+      padding:8px 16px;
+      color:var(--ink);
+      background:var(--card);
+      border:2px solid var(--edge);
+      border-radius:999px;
+      cursor:pointer;
+    }
+    .chip[aria-pressed="true"]{
+      background:var(--ink);
+      color:var(--bg);
+    }
+    .chips.sub{
+      margin:0 0 12px 6px;
+      padding-left:14px;
+      border-left:3px solid var(--edge);
+    }
+    .chips.sub[hidden]{ display:none; }
+    .chips.sub .chip{ font-size:14px; padding:5px 13px; }
+    .count{ color:var(--muted); font-size:14px; margin:0 0 18px; }
+
+    /* ---------- Game cards ---------- */
+    .grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));
+      gap:22px;
+    }
+    .card{
+      --c:#ffd23f;
+      position:relative;
+      display:flex;
+      gap:16px;
+      align-items:center;
+      padding:16px;
+      text-decoration:none;
+      color:inherit;
+      background:var(--card);
+      border:3px solid var(--edge);
+      border-radius:16px;
+      box-shadow:6px 6px 0 var(--shadow-color, var(--c));
+      transition:transform .12s ease, box-shadow .12s ease;
+    }
+    .card.multi-shadow{
+      box-shadow:none;
+    }
+    .card.multi-shadow::before{
+      content:"";
+      position:absolute;
+      top:6px;
+      left:6px;
+      right:-6px;
+      bottom:-6px;
+      border-radius:13px;
+      background:var(--shadow-gradient);
+      z-index:-1;
+    }
+    .card.multi-shadow:hover::before{
+      top:9px;
+      left:9px;
+      right:-9px;
+      bottom:-9px;
+    }
+    .card.multi-shadow:active::before{
+      top:2px;
+      left:2px;
+      right:-2px;
+      bottom:-2px;
+    }
+    .blocked-badge{
+      position:absolute;
+      top:-10px;
+      left:-10px;
+      width:28px;
+      height:28px;
+      display:grid;
+      place-items:center;
+      font-size:14px;
+      line-height:1;
+      background:#ff4d6d;
+      color:#ffffff;
+      border:2.5px solid var(--edge);
+      border-radius:999px;
+      box-shadow:2px 2px 0 var(--edge);
+      z-index:2;
+    }
+    .recommended-badge{
+      position:absolute;
+      top:8px;
+      left:8px;
+      max-width:calc(100% - 16px);
+      box-sizing:border-box;
+      padding:3px 10px;
+      font-size:11px;
+      font-weight:700;
+      line-height:1.3;
+      white-space:nowrap;
+      background:#ffe08a;
+      color:#16162a;
+      border:2.5px solid var(--edge);
+      border-radius:999px;
+      box-shadow:2px 2px 0 var(--edge);
+      z-index:2;
+    }
+    .card[data-recommended="true"]{
+      padding-top:40px;
+    }
+    .icon{
+      flex:none;
+      width:64px; height:64px;
+      display:grid; place-items:center;
+      font-size:32px;
+      background:var(--c);
+      border:3px solid var(--edge);
+      border-radius:14px;
+    }
+    .icon.logo{ background:#fff; padding:4px; }
+    .icon.logo img{ width:100%; height:100%; object-fit:contain; display:block; }
+    .card h2{
+      font-family:'Fredoka', 'DM Sans', sans-serif;
+      font-size:22px;
+      line-height:1.15;
+      margin:0 0 4px;
+    }
+    .card p{ margin:0; font-size:14.5px; color:var(--muted); }
+    .tag{
+      display:inline-block;
+      margin-top:8px;
+      font-size:12.5px;
+      font-weight:700;
+      padding:2px 10px;
+      border-radius:999px;
+      background:#e5e7eb;
+      color:#16162a;
+    }
+    .tag + .tag{ margin-left:6px; }
+
+    .tag.type[data-tag="Mash ups"]{
+      background:#000000;
+      color:#ffffff;
+      border:2px solid #ffffff;
+      padding:0 9px;
+      position:absolute;
+      bottom:9px;
+      left:12px;
+      margin:0;
+    }
+    .tag.type[data-tag="Multiplayer"]{
+      background:#ffffff;
+      color:#16162a;
+      border:2px solid #16162a;
+      padding:0 9px;
+      position:absolute;
+      bottom:9px;
+      left:12px;
+      margin:0;
+    }
+    .tag.type[data-tag="Mash ups"] + .tag.type[data-tag="Multiplayer"]{
+      left: auto;
+      margin-left:0;
+    }
+    .card:has(.tag.type[data-tag="Mash ups"], .tag.type[data-tag="Multiplayer"]){
+      padding-bottom:42px;
+    }
+    .tag.type[data-tag="Skill"]{ background:#9be7ff; }
+    .tag.type[data-tag="Idle"]{ background:#ffc6ff; }
+    .tag.type[data-tag="Knowledge"]{ background:#b9fbc0; }
+    .tag.sub-puzzle{ background:#a2b9ff; }
+    .tag.sub-strategy{ background:#ffcf99; }
+
+    .empty{ display:none; text-align:center; padding:50px 10px; color:var(--muted); }
+    .empty strong{ display:block; font-family:'Fredoka',sans-serif; font-size:24px; color:var(--ink); margin-bottom:4px; }
+
+    footer{ margin-top:50px; font-size:14px; color:var(--muted); }
+
+    @media (prefers-reduced-motion: reduce){
+      .card{ transition:none; }
+      html{ scroll-behavior:auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="nav" aria-label="Pages">
+      <a class="nav-link active" href="index.html" aria-current="page">Game Hub Links</a>
+      <a class="nav-link" href="natives.html">Game Hub Natives</a>
+      <a class="nav-link" href="misc.html">Misc Sites</a>
+    </nav>
+
+    <h1>Game Hub Links</h1>
+    <p class="intro">Free, school-friendly games and puzzle sites. Pick one and play.</p>
+    <p class="byline">Made by Ethan Burgess</p>
+
+    <input class="search" id="search" type="search" placeholder="Search games..." aria-label="Search games" autocomplete="off">
+
+    <div class="chips" id="chips" aria-label="Filter by type"></div>
+    <div class="chips status" id="status-chips" aria-label="Filter by unblocked status"></div>
+    <div class="chips sub" id="subchips" aria-label="Filter by sub-type" hidden></div>
+    <p class="count" id="count" aria-live="polite"></p>
+
+    <main class="grid" id="grid">
+      <!-- UNBLOCKED GAMES FIRST -->
+      <a class="card" data-img="https://vision.icivics.org/wp-content/uploads/2024/07/cropped-iCivics-512-x-512-Favicon-192x192.png" style="--c:#3bceac" data-cat="Mash ups" href="https://www.icivics.org/games" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🏛️</span>
+        <span><h2>iCivics</h2><p>Play educational games about government, history, and civics.</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.google.com/s2/favicons?domain=kahoot.com&sz=128" style="--c:#b794f6" data-cat="Multiplayer" href="https://kahoot.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🎉</span>
+        <span><h2>Kahoot</h2><p>Fast quiz games you play live with your class.</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.google.com/s2/favicons?domain=quizlet.com&sz=128" style="--c:#a2b9ff" data-cat="Multiplayer" href="https://quizlet.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🗂️</span>
+        <span><h2>Quizlet</h2><p>Flashcards and study games.</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.blooket.com/favicon.ico" style="--c:#b794f6" data-cat="Mash ups, Multiplayer" data-recommended="true" href="https://www.blooket.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🎮</span>
+        <span><h2>Blooket</h2><p>Quiz games you can play with your class.</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.chess.com/favicon.ico" style="--c:#8fd14f" data-cat="Knowledge" data-sub="Strategy" data-recommended="true" href="https://www.chess.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">♟️</span>
+        <span><h2>Chess.com</h2><p>Play chess online and learn new tactics.</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.coolmathgames.com/sites/default/files/public_games/50872/loading.png" style="--c:#ffd23f" data-cat="Mash ups" data-recommended="true" href="https://www.coolmathgames.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🧩</span>
+        <span><h2>CoolMathGames</h2><p>Puzzle, strategy and arcade games.</p></span>
+      </a>
+
+      <a class="card" data-img="https://scratch.mit.edu/favicon.ico" style="--c:#ff9f43" data-cat="Mash ups" data-recommended="true" href="https://scratch.mit.edu/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🐱</span>
+        <span><h2>Scratch</h2><p>Build your own games and animations with code blocks.</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.google.com/s2/favicons?domain=gimkit.com&sz=128" style="--c:#3bceac" data-cat="Multiplayer" href="https://www.gimkit.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">💰</span>
+        <span><h2>Gimkit</h2><p>Quiz games where you earn in-game money for right answers.</p></span>
+      </a>
+
+      <a class="card" data-img="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQQW2KrBMoaBrYFgfXgiw7gpgttEiHNu2Ow2_qNU594iQ&s=10" style="--c:#a2b9ff" data-cat="Mash ups" href="https://www.nytimes.com/crosswords" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">📰</span>
+        <span><h2>NY Times Crosswords</h2><p>Daily crossword and word puzzles.</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.google.com/s2/favicons?domain=wayground.com&sz=128" style="--c:#ff9f43" data-cat="Multiplayer" href="https://wayground.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🚀</span>
+        <span><h2>Wayground</h2><p>Quiz and practice games for class (it used to be called Quizizz).</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.google.com/s2/favicons?domain=globle-game.com&sz=128" style="--c:#ff6b9d" data-cat="Knowledge" data-sub="Puzzle" href="https://globle-game.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🌍</span>
+        <span><h2>Globle</h2><p>Find the mystery country on a globe using distance hints.</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.google.com/s2/favicons?domain=ig.ft.com&sz=128" style="--c:#a2b9ff" data-cat="Knowledge" data-sub="Puzzle" href="https://ig.ft.com/uber-game/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🚕</span>
+        <span><h2>The Uber Game</h2><p>Make decisions as an Uber driver and see if you can earn enough to make ends meet.</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.google.com/s2/favicons?domain=foddy.net&sz=128" style="--c:#cdb4db" data-cat="Skill" href="https://www.foddy.net/legacy/Athletics.html" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🏃</span>
+        <span><h2>QWOP</h2><p>Try to run 100 meters by carefully controlling the runner's legs.</p></span>
+      </a>
+
+      <!-- BLOCKED GAMES LAST -->
+      <a class="card" data-blocked="true" data-img="https://www.google.com/s2/favicons?domain=geoguessr.com&sz=128" style="--c:#8fd14f" data-cat="Knowledge" data-sub="Puzzle" href="https://www.geoguessr.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">📍</span>
+        <span><h2>GeoGuessr</h2><p>Drop into Street View and guess where you are in the world.</p></span>
+      </a>
+
+      <a class="card" data-blocked="true" data-img="https://www.google.com/s2/favicons?domain=play2048.co&sz=128" style="--c:#ffd23f" data-cat="Skill, Knowledge" data-sub="Strategy" href="https://play2048.co/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🔢</span>
+        <span><h2>2048</h2><p>Slide matching number tiles together to reach 2048.</p></span>
+      </a>
+
+      <a class="card" data-blocked="true" data-img="https://www.google.com/s2/favicons?domain=sudoku.com&sz=128" style="--c:#a2b9ff" data-cat="Knowledge" data-sub="Puzzle" href="https://sudoku.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🧮</span>
+        <span><h2>Sudoku</h2><p>Fill the grid so every row, column and box has 1 to 9.</p></span>
+      </a>
+
+      <a class="card" data-blocked="true" data-img="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS_KFD5gmyfThpG4KGCFQJbzud7R44CBr78sjP7ZKmHcw&s=10" style="--c:#ffd23f" data-cat="Mash ups" href="https://sites.google.com/site/populardoodlegames/home?pli=1&authuser=0" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🎨</span>
+        <span><h2>Google Doodle Games</h2><p>A collection of popular Google Doodle games.</p></span>
+      </a>
+
+      <a class="card" data-blocked="true" data-img="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSs-dtSPXIuMvwxFo4GI2PlKQrHqPYvP1QbWC8aWF9udg&s=10" style="--c:#ff6b9d" data-cat="Mash ups" href="https://neal.fun/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🎈</span>
+        <span><h2>Neal Fun</h2><p>Weird and wonderful interactive web toys.</p></span>
+      </a>
+
+      <a class="card" data-blocked="true" data-img="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT_pcjvXkfH_Glzz2xfOG8H5Riapr1v4sS21AF535vj9w&s=10" style="--c:#3bceac" data-cat="Mash ups" href="https://duckmath.org/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🦆</span>
+        <span><h2>DuckMath</h2><p>More free browser games to try.</p></span>
+      </a>
+
+      <a class="card" data-blocked="true" data-img="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQj9gb5fgNS9JwwDk9Yt6r-u8fZgqzpUg0jMtSB0ya9kQ&s=10" style="--c:#3bceac" data-cat="Knowledge" data-sub="Puzzle" href="https://contexto.me/en/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🔤</span>
+        <span><h2>Contexto</h2><p>Guess the secret word using hints from similar words.</p></span>
+      </a>
+
+      <a class="card" data-blocked="true" data-img="https://www.google.com/s2/favicons?domain=jigsawexplorer.com&sz=128" style="--c:#ff9f43" data-cat="Knowledge" data-sub="Puzzle" href="https://www.jigsawexplorer.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🧩</span>
+        <span><h2>Jigsaw Explorer</h2><p>Online jigsaw puzzles in the size you choose.</p></span>
+      </a>
+
+      <a class="card" data-blocked="true" data-img="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTsEGqTPwoH8oA0qCBWEs46_kcP9AViUsc6COTFnrbSeA&s=10" style="--c:#ff9f43" data-cat="Knowledge" data-sub="Puzzle" href="https://krillion.io/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🦐</span>
+        <span><h2>One in a Krillion</h2><p>A fun browser game to try out.</p></span>
+      </a>
+
+      <a class="card" data-blocked="true" data-img="https://www.google.com/s2/favicons?domain=play.tetris.com&sz=128" style="--c:#9be7ff" data-cat="Skill" href="https://play.tetris.com/play-now" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🧱</span>
+        <span><h2>Tetris</h2><p>Stack falling blocks, clear lines, and beat your high score.</p></span>
+      </a>
+
+      <a class="card" data-blocked="true" data-img="https://www.google.com/s2/favicons?domain=slither.io&sz=128" style="--c:#ffd6a5" data-cat="Skill" href="https://slither.io/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🐍</span>
+        <span><h2>Slither.io</h2><p>Grow your snake, collect glowing orbs, and avoid other players.</p></span>
+      </a>
+
+      <a class="card" data-blocked="true" data-img="https://www.google.com/s2/favicons?domain=orteil.dashnet.org&sz=128" style="--c:#ffc6ff" data-cat="Idle" href="https://orteil.dashnet.org/cookieclicker/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🍪</span>
+        <span><h2>Cookie Clicker</h2><p>Click to make cookies, buy upgrades, and build a huge cookie empire.</p></span>
+      </a>
+
+      <a class="card" data-blocked="true" data-img="https://www.google.com/s2/favicons?domain=playminesweeper.com&sz=128" style="--c:#b9fbc0" data-cat="Knowledge" data-sub="Puzzle" href="https://www.playminesweeper.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">💣</span>
+        <span><h2>Minesweeper</h2><p>Use number clues to uncover every safe square without hitting a mine.</p></span>
+      </a>
+
+      <a class="card" data-blocked="true" data-img="https://www.google.com/s2/favicons?domain=mana.gs&sz=128" style="--c:#3bceac" data-cat="Mash ups" href="https://mana.gs/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">✨</span>
+        <span><h2>Mana</h2><p>Play browser games on Mana.</p></span>
+      </a>
+
+      <a class="card" data-blocked="true" data-img="https://www.google.com/s2/favicons?domain=retrobowl.org&sz=128" style="--c:#ffcf99" data-cat="Skill, Knowledge" data-sub="Strategy" href="https://retrobowl.org/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🏈</span>
+        <span><h2>Retro Bowl</h2><p>Call plays, manage your roster, and lead your retro football team to victory.</p></span>
+      </a>
+    </main>
+
+    <div class="empty" id="empty"><strong>No games found</strong>Try a different word, or pick "All".</div>
+    <footer>Made with HTML, CSS and a little JavaScript.</footer>
+  </div>
+
+  <script>
+    const search = document.getElementById('search');
+    const chipBox = document.getElementById('chips');
+    const statusBox = document.getElementById('status-chips');
+    const subBox = document.getElementById('subchips');
+    const count = document.getElementById('count');
+    const empty = document.getElementById('empty');
+    const cards = [...document.querySelectorAll('.card')];
+
+    let activeType = 'All';
+    let activeStatus = 'All';
+    let activeSub = 'All';
+
+    const catsOf = card => card.dataset.cat.split(',').map(s => s.trim());
+    const isBlocked = card => card.dataset.blocked === 'true';
+
+    cards.forEach(card => {
+      if (card.dataset.recommended === "true") {
+        const badge = document.createElement("span");
+        badge.className = "recommended-badge";
+        badge.textContent = "⭐ Recommended by creator";
+        badge.title = "Recommended by creator";
+        badge.setAttribute("aria-label", "Recommended by creator");
+        card.prepend(badge);
+      }
+      if (isBlocked(card)) {
+        const badge = document.createElement('span');
+        badge.className = 'blocked-badge';
+        badge.textContent = '🚫';
+        badge.title = 'Blocked';
+        badge.setAttribute('aria-label', 'Blocked');
+        card.prepend(badge);
+      }
+
+      const box = card.querySelector(':scope > span:not(.icon):not(.blocked-badge):not(.recommended-badge)');
+      catsOf(card)
+        .filter(type => type !== 'Blocked' && type !== 'Knowledge')
+        .forEach(type => {
+          const t = document.createElement('span');
+          t.className = 'tag type';
+          t.dataset.tag = type;
+          t.textContent = type;
+          if (type === 'Mash ups' || type === 'Multiplayer') t.classList.add('corner-tag');
+          box.appendChild(t);
+        });
+      if (card.dataset.sub && card.dataset.sub !== 'Blocked') {
+        const t = document.createElement('span');
+        t.className = 'tag sub-' + card.dataset.sub.toLowerCase();
+        t.textContent = card.dataset.sub;
+        box.appendChild(t);
+      }
+    });
+
+    cards.forEach(card => {
+      const cornerTags = [...card.querySelectorAll('.corner-tag')];
+      cornerTags.forEach((tag, index) => {
+        tag.style.left = `${12 + index * (tag.offsetWidth + 6)}px`;
+      });
+    });
+
+    const tagColors = {
+      "Mash ups": "#000000",
+      "Multiplayer": "#ffffff",
+      "Skill": "#9be7ff",
+      "Idle": "#ffc6ff",
+      "Puzzle": "#a2b9ff",
+      "Strategy": "#ffcf99"
+    };
+    cards.forEach(card => {
+      const visibleTags = [...card.querySelectorAll('.tag.type, .tag.sub-puzzle, .tag.sub-strategy')];
+      const colors = visibleTags.map(tag => {
+        const key = tag.dataset.tag || (tag.classList.contains('sub-puzzle') ? 'Puzzle' : 'Strategy');
+        return tagColors[key];
+      }).filter(Boolean);
+      if (colors.length === 1) {
+        card.style.setProperty('--shadow-color', colors[0]);
+      } else if (colors.length > 1) {
+        // Emphasize the top-left color more so the gradient sticks out
+        let stops;
+        if (colors.length === 2) {
+          stops = `${colors[0]} 0%, ${colors[0]} 35%, ${colors[1]} 100%`;
+        } else {
+          stops = colors.map((color, i) => `${color} ${i / (colors.length - 1) * 100}%`).join(', ');
+        }
+        card.style.setProperty('--shadow-gradient', `linear-gradient(135deg, ${stops})`);
+        card.classList.add('multi-shadow');
+      }
+    });
+
+    cards.forEach(card => {
+      if (!card.dataset.img) return;
+      const icon = card.querySelector('.icon');
+      const img = new Image();
+      img.alt = '';
+      img.onload = () => {
+        icon.textContent = '';
+        icon.appendChild(img);
+        icon.classList.add('logo');
+      };
+      img.src = card.dataset.img;
+    });
+
+    function makeChip(label, row, onPick){
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.textContent = label;
+      b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', () => {
+        row.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b));
+        onPick();
+      });
+      row.appendChild(b);
+      return b;
+    }
+
+    const found = new Set(cards.flatMap(catsOf).filter(t => t !== 'Blocked'));
+    const order = ['Mash ups', 'Multiplayer', 'Knowledge', 'Skill', 'Idle'];
+    const types = ['All'];
+    order.forEach(t => { if (found.has(t)) types.push(t); });
+    found.forEach(t => { if (!types.includes(t)) types.push(t); });
+
+    types.forEach(type => {
+      const b = makeChip(type, chipBox, () => {
+        activeType = type;
+        activeSub = 'All';
+        buildSubRow();
+        update();
+      });
+      if (type === 'All') b.setAttribute('aria-pressed', 'true');
+    });
+
+    ['All', 'Unblocked', 'Blocked'].forEach(status => {
+      const b = makeChip(status, statusBox, () => {
+        activeStatus = status;
+        update();
+      });
+      if (status === 'All') b.setAttribute('aria-pressed', 'true');
+    });
+
+    function buildSubRow(){
+      subBox.innerHTML = '';
+      if (activeType !== 'Knowledge') {
+        subBox.hidden = true;
+        return;
+      }
+      const inTab = cards.filter(c => catsOf(c).includes('Knowledge') && c.dataset.sub);
+      const names = [...new Set(inTab.map(c => c.dataset.sub))];
+      subBox.hidden = names.length === 0;
+      if (!names.length) return;
+      ['All ' + activeType, ...names].forEach((label, i) => {
+        const b = makeChip(label, subBox, () => {
+          activeSub = i === 0 ? 'All' : label;
+          update();
+        });
+        if (i === 0) b.setAttribute('aria-pressed', 'true');
+      });
+    }
+
+    function matchesStatus(card){
+      if (activeStatus === 'All') return true;
+      if (activeStatus === 'Unblocked') return !isBlocked(card);
+      return isBlocked(card);
+    }
+
+    function update(){
+      const q = search.value.trim().toLowerCase();
+      let shown = 0;
+      cards.forEach(card => {
+        const ok = (activeType === 'All' || catsOf(card).includes(activeType))
+                && matchesStatus(card)
+                && (activeSub === 'All' || card.dataset.sub === activeSub)
+                && card.textContent.toLowerCase().includes(q);
+        card.style.display = ok ? '' : 'none';
+        if (ok) shown++;
+      });
+      count.textContent = shown + (shown === 1 ? ' game' : ' games');
+      empty.style.display = shown ? 'none' : 'block';
+    }
+
+    search.addEventListener('input', update);
+    update();
+  </script>
+</body>
+</html>

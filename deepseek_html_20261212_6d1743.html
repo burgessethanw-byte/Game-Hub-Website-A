@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Block Blast — Neon</title>
+<style>
+  :root {
+    --bg-deep: #0d0f1a;
+    --panel: #1a1e32;
+    --empty-cell: #202853;
+    --grid-gutter: #151a2e;
+    --text-main: #ffffff;
+    --text-dim: #8892b0;
+    --accent-glow: #00e5ff;
+  }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: radial-gradient(circle at 50% 0%, #1a1e32 0%, var(--bg-deep) 70%);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    touch-action: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script>
+(() => {
+'use strict';
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+// --- Configuration ---
+const COLS = 8;
+const ROWS = 8;
+
+// Real Block Blast uses bright, saturated colors with slight gradients
+const COLOR_PALETTE = [
+  { base: '#ff4757', light: '#ff6b81', dark: '#c0392b' }, // Red
+  { base: '#1e90ff', light: '#70a1ff', dark: '#3742fa' }, // Blue
+  { base: '#2ed573', light: '#7bed9f', dark: '#1e8449' }, // Green
+  { base: '#ffa502', light: '#ffbe76', dark: '#e67e22' }, // Orange
+  { base: '#a29bfe', light: '#c8c2ff', dark: '#6c5ce7' }, // Purple
+  { base: '#ffd32a', light: '#fffa65', dark: '#d4a017' }, // Yellow
+  { base: '#00e5ff', light: '#80f2ff', dark: '#00b8cc' }, // Cyan
+  { base: '#ff6b81', light: '#ff9ff3', dark: '#e84393' }  // Pink
+];
+
+// --- Game State ---
+let grid = [];
+let pieces = [];
+let dragging = null;
+let score = 0;
+let highScore = 0;
+let gameOver = false;
+let combo = 0;
+let particles = [];
+let popups = [];
+
+// --- Dimensions ---
+let cellSize = 44;
+let gridOffsetX = 0;
+let gridOffsetY = 0;
+const padding = 6;
+let trayOffsetY = 0;
+
+function resize() {
+  const maxWidth = Math.min(window.innerWidth - 20, 540);
+  const maxHeight = Math.min(window.innerHeight - 20, 960);
+  
+  // Calculate cell size (leave room for header, grid, and tray)
+  const availableGridHeight = maxHeight - 280; 
+  const sizeByWidth = (maxWidth - 60) / COLS;
+  const sizeByHeight = availableGridHeight / ROWS;
+  cellSize = Math.floor(Math.min(sizeByWidth, sizeByHeight));
+  
+  // Keep cells in a reasonable range
+  cellSize = Math.max(28, Math.min(cellSize, 60));
+
+  const gridPixelW = cellSize * COLS;
+  const gridPixelH = cellSize * ROWS;
+  
+  // Canvas size
+  const canvasW = Math.max(maxWidth, gridPixelW + 80);
+  const canvasH = gridPixelH + 280; // Header + Grid + Tray
+  
+  canvas.width = canvasW;
+  canvas.height = canvasH;
+  
+  gridOffsetX = (canvas.width - gridPixelW) / 2;
+  gridOffsetY = 120; // Space for header
+  
+  trayOffsetY = gridOffsetY + gridPixelH + 40;
+}
+
+// --- Shape Definitions ---
+const SHAPES = [
+  [[0,0]],
+  [[0,0], [1,0]], [[0,0], [0,1]],
+  [[0,0], [1,0], [2,0]], [[0,0], [0,1], [0,2]],
+  [[0,0], [1,0], [2,0], [3,0]], [[0,0], [0,1], [0,2], [0,3]],
+  [[0,0], [1,0], [0,1], [1,1]],
+  [[0,0], [1,0], [0,1]], [[0,0], [0,1], [1,1]],
+  [[0,0], [1,0], [1,1]], [[0,0], [1,0], [0,-1]],
+  [[0,0], [1,0], [2,0], [1,1]], [[0,0], [0,1], [0,2], [1,1]],
+  [[0,0], [1,0], [2,0], [1,-1]], [[0,0], [0,1], [0,2], [-1,1]],
+  [[0,0], [1,0], [1,1], [2,1]], [[1,0], [0,1], [1,1], [2,1]],
+  [[0,0], [1,0], [2,0], [2,1]], [[0,0], [0,1], [0,2], [1,2]],
+  [[0,0], [1,0], [2,0], [0,1]], [[0,0], [1,0], [1,1], [1,2]]
+];
+
+// --- Initialization ---
+function init() {
+  resize();
+  window.addEventListener('resize', resize);
+  resetGame();
+  requestAnimationFrame(loop);
+}
+
+function resetGame() {
+  grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  score = 0;
+  combo = 0;
+  gameOver = false;
+  particles = [];
+  popups = [];
+  spawnPieces();
+}
+
+function spawnPieces() {
+  pieces = [];
+  for (let i = 0; i < 3; i++) {
+    const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+    const palette = COLOR_PALETTE[Math.floor(Math.random() * COLOR_PALETTE.length)];
+    pieces.push({ shape, colors: palette, placed: false });
+  }
+  checkGameOver();
+}
+
+// --- Logic ---
+function canPlacePiece(shape, r, c) {
+  for (const [dr, dc] of shape) {
+    const nr = r + dr;
+    const nc = c + dc;
+    if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return false;
+    if (grid[nr][nc] !== null) return false;
+  }
+  return true;
+}
+
+function placePiece(shape, r, c, colors) {
+  for (const [dr, dc] of shape) {
+    grid[r + dr][c + dc] = colors;
+  }
+}
+
+function checkClears() {
+  let rowsToClear = [];
+  let colsToClear = [];
+
+  for (let r = 0; r < ROWS; r++) {
+    if (grid[r].every(cell => cell !== null)) rowsToClear.push(r);
+  }
+  for (let c = 0; c < COLS; c++) {
+    let full = true;
+    for (let r = 0; r < ROWS; r++) {
+      if (grid[r][c] === null) { full = false; break; }
+    }
+    if (full) colsToClear.push(c);
+  }
+
+  if (rowsToClear.length > 0 || colsToClear.length > 0) {
+    const lines = rowsToClear.length + colsToClear.length;
+    const points = lines * 10 * (combo + 1) + 10;
+    score += points;
+    if (score > highScore) highScore = score;
+    
+    // Glowing popups
+    popups.push({
+      text: `+${points}`,
+      x: canvas.width / 2,
+      y: gridOffsetY + (cellSize * ROWS) / 2,
+      life: 70,
+      maxLife: 70
+    });
+
+    // Neon particle explosions
+    for (let r of rowsToClear) {
+      for (let c = 0; c < COLS; c++) {
+        if (grid[r][c]) createParticles(c, r, grid[r][c]);
+      }
+    }
+    for (let c of colsToClear) {
+      for (let r = 0; r < ROWS; r++) {
+        if (grid[r][c]) createParticles(c, r, grid[r][c]);
+      }
+    }
+
+    for (let r of rowsToClear) for (let c = 0; c < COLS; c++) grid[r][c] = null;
+    for (let c of colsToClear) for (let r = 0; r < ROWS; r++) grid[r][c] = null;
+
+    combo++;
+    return true;
+  } else {
+    combo = 0;
+    return false;
+  }
+}
+
+function checkGameOver() {
+  const active = pieces.filter(p => !p.placed);
+  if (active.length === 0) { spawnPieces(); return; }
+  
+  for (const piece of active) {
+    let canFit = false;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (canPlacePiece(piece.shape, r, c)) { canFit = true; break; }
+      }
+      if (canFit) break;
+    }
+    if (canFit) return;
+  }
+  gameOver = true;
+}
+
+function createParticles(c, r, colors) {
+  const x = gridOffsetX + c * cellSize + cellSize / 2;
+  const y = gridOffsetY + r * cellSize + cellSize / 2;
+  for (let i = 0; i < 8; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 10,
+      vy: (Math.random() - 0.5) * 10 - 3,
+      size: Math.random() * 8 + 2,
+      color: Math.random() > 0.5 ? colors.base : colors.light,
+      life: 1.0,
+      decay: 0.015 + Math.random() * 0.02
+    });
+  }
+}
+
+// --- Drawing ---
+function drawBlock(x, y, size, colors, isGhost = false) {
+  ctx.save();
+  if (isGhost) ctx.globalAlpha = 0.4;
+  
+  const r = size * 0.15; // Rounded corners
+  const inset = size * 0.08;
+
+  // Drop shadow (gives depth)
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 4;
+
+  // Base color
+  ctx.fillStyle = colors.base;
+  ctx.beginPath();
+  ctx.roundRect(x + inset, y + inset, size - inset*2, size - inset*2, r);
+  ctx.fill();
+
+  // Reset shadow for highlights
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+
+  // Glossy top highlight (makes it look 3D)
+  const grad = ctx.createLinearGradient(x, y, x, y + size);
+  grad.addColorStop(0, 'rgba(255,255,255,0.4)');
+  grad.addColorStop(0.4, 'rgba(255,255,255,0.0)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.3)');
+  
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(x + inset, y + inset, size - inset*2, size - inset*2, r);
+  ctx.fill();
+
+  // Inner border (bevel)
+  ctx.strokeStyle = colors.light;
+  ctx.lineWidth = size * 0.05;
+  ctx.beginPath();
+  ctx.roundRect(x + inset + 1, y + inset + 1, size - inset*2 - 2, size - inset*2 - 2, r - 2);
+  ctx.stroke();
+
+  // Bright spot (glare)
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.beginPath();
+  ctx.ellipse(
+    x + size * 0.35, y + size * 0.35, 
+    size * 0.15, size * 0.08, 
+    Math.PI * 0.2, 0, Math.PI * 2
+  );
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function draw() {
+  // 1. Draw Deep Background
+  ctx.fillStyle = '#0d0f1a';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // 2. Draw Header
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 34px "Segoe UI", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('BLOCK BLAST', 24, 20);
+
+  // Score Panel
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#8892b0';
+  ctx.font = 'bold 12px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText('SCORE', canvas.width - 24, 24);
+  
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 28px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(`${score}`, canvas.width - 24, 42);
+
+  // High Score
+  ctx.fillStyle = '#4a5370';
+  ctx.font = '13px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(`BEST: ${highScore}`, canvas.width - 24, 76);
+
+  if (combo > 1) {
+    ctx.fillStyle = '#00e5ff';
+    ctx.font = 'bold 16px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(`COMBO x${combo}`, canvas.width - 24, 100);
+  }
+
+  // 3. Draw Board Frame (Neon Panel)
+  const boardW = cellSize * COLS;
+  const boardH = cellSize * ROWS;
+  
+  // Outer Glow
+  ctx.shadowColor = 'rgba(0, 229, 255, 0.15)';
+  ctx.shadowBlur = 30;
+  ctx.fillStyle = '#1a1e32';
+  ctx.beginPath();
+  ctx.roundRect(gridOffsetX - 12, gridOffsetY - 12, boardW + 24, boardH + 24, 20);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+
+  // Inner border highlight
+  ctx.strokeStyle = '#2a3356';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(gridOffsetX - 12, gridOffsetY - 12, boardW + 24, boardH + 24, 20);
+  ctx.stroke();
+
+  // 4. Draw Empty Grid Cells
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const x = gridOffsetX + c * cellSize;
+      const y = gridOffsetY + r * cellSize;
+      
+      // Empty cell (muted blue with rounded corners)
+      ctx.fillStyle = '#202853';
+      ctx.beginPath();
+      ctx.roundRect(x + 3, y + 3, cellSize - 6, cellSize - 6, 6);
+      ctx.fill();
+    }
+  }
+
+  // 5. Draw Placed Blocks
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (grid[r][c]) {
+        const x = gridOffsetX + c * cellSize;
+        const y = gridOffsetY + r * cellSize;
+        drawBlock(x, y, cellSize, grid[r][c]);
+      }
+    }
+  }
+
+  // 6. Draw Ghost Preview (Glowing cell)
+  if (dragging) {
+    const { x, y, shape, offsetX, offsetY, colors } = dragging;
+    const mouseGridC = Math.round((x - gridOffsetX - offsetX) / cellSize);
+    const mouseGridR = Math.round((y - gridOffsetY - offsetY) / cellSize);
+    
+    let valid = true;
+    for (const [dr, dc] of shape) {
+      const nr = mouseGridR + dr;
+      const nc = mouseGridC + dc;
+      if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) { valid = false; break; }
+      if (grid[nr][nc] !== null) { valid = false; break; }
+    }
+
+    if (valid && mouseGridC >= 0 && mouseGridR >= 0) {
+      // Draw glowing target cells
+      ctx.shadowColor = colors.base;
+      ctx.shadowBlur = 15;
+      for (const [dr, dc] of shape) {
+        const px = gridOffsetX + (mouseGridC + dc) * cellSize;
+        const py = gridOffsetY + (mouseGridR + dr) * cellSize;
+        
+        ctx.fillStyle = colors.base + '44'; // Semi-transparent fill
+        ctx.beginPath();
+        ctx.roundRect(px + 3, py + 3, cellSize - 6, cellSize - 6, 6);
+        ctx.fill();
+        
+        ctx.strokeStyle = colors.light;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  // 7. Draw Tray (Bottom)
+  const trayW = cellSize * COLS;
+  const trayY = trayOffsetY;
+  const spacing = trayW / 3;
+
+  // Tray background panel
+  ctx.fillStyle = '#1a1e32';
+  ctx.beginPath();
+  ctx.roundRect(gridOffsetX - 12, trayY, trayW + 24, cellSize * 2.5, 16);
+  ctx.fill();
+  ctx.strokeStyle = '#2a3356';
+  ctx.stroke();
+
+  pieces.forEach((p, i) => {
+    if (p.placed) return;
+    
+    const centerX = gridOffsetX + spacing * (i + 0.5);
+    const centerY = trayY + (cellSize * 2.5) / 2;
+
+    let minR = Infinity, maxR = -Infinity, minC = Infinity, maxC = -Infinity;
+    for (const [r, c] of p.shape) {
+      if (r < minR) minR = r; if (r > maxR) maxR = r;
+      if (c < minC) minC = c; if (c > maxC) maxC = c;
+    }
+    const shapeW = (maxC - minC + 1) * cellSize;
+    const shapeH = (maxR - minR + 1) * cellSize;
+    const startX = centerX - shapeW / 2;
+    const startY = centerY - shapeH / 2;
+
+    // Draw piece card (optional slight glow if selected)
+    const isSelected = dragging && dragging.index === i;
+
+    if (isSelected) {
+      // Draw dragged piece following the finger/mouse
+      const drawX = dragging.x - dragging.offsetX;
+      const drawY = dragging.y - dragging.offsetY;
+      
+      for (const [dr, dc] of p.shape) {
+        drawBlock(
+          drawX + (dc - minC) * cellSize, 
+          drawY + (dr - minR) * cellSize, 
+          cellSize, 
+          p.colors
+        );
+      }
+    } else {
+      // Draw in tray
+      // Card background
+      ctx.fillStyle = '#232845';
+      ctx.beginPath();
+      ctx.roundRect(centerX - spacing/2 + 10, trayY + 10, spacing - 20, cellSize * 2.5 - 20, 10);
+      ctx.fill();
+      
+      // Draw piece blocks
+      for (const [dr, dc] of p.shape) {
+        drawBlock(
+          startX + (dc - minC) * cellSize,
+          startY + (dr - minR) * cellSize,
+          cellSize,
+          p.colors
+        );
+      }
+    }
+  });
+
+  // 8. Draw Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.35; // gravity
+    p.life -= p.decay;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+
+  // 9. Draw Popups
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const pop = popups[i];
+    pop.y -= 1.5;
+    pop.life--;
+    if (pop.life <= 0) { popups.splice(i, 1); continue; }
+    
+    ctx.globalAlpha = pop.life / pop.maxLife;
+    ctx.fillStyle = '#00e5ff';
+    ctx.font = 'bold 42px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = '#00e5ff';
+    ctx.shadowBlur = 20;
+    ctx.fillText(pop.text, pop.x, pop.y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+
+  // 10. Game Over Screen
+  if (gameOver) {
+    ctx.fillStyle = 'rgba(13, 15, 26, 0.92)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    // Neon Text
+    ctx.shadowColor = '#00e5ff';
+    ctx.shadowBlur = 30;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 52px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('GAME OVER', canvas.width / 2, canvas.height / 2 - 40);
+    
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#00e5ff';
+    ctx.font = '24px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(`Final Score: ${score}`, canvas.width / 2, canvas.height / 2 + 20);
+    
+    ctx.fillStyle = '#8892b0';
+    ctx.font = '18px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText('Tap to restart', canvas.width / 2, canvas.height / 2 + 80);
+  }
+}
+
+// --- Input Handling ---
+function getPointerPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  return {
+    x: (e.clientX - rect.left) * scaleX,
+    y: (e.clientY - rect.top) * scaleY
+  };
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (gameOver) { resetGame(); return; }
+  
+  const pos = getPointerPos(e);
+  const trayY = trayOffsetY;
+  const trayW = cellSize * COLS;
+  const spacing = trayW / 3;
+
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (p.placed) continue;
+    
+    const centerX = gridOffsetX + spacing * (i + 0.5);
+    const centerY = trayY + (cellSize * 2.5) / 2;
+
+    let minR = Infinity, maxR = -Infinity, minC = Infinity, maxC = -Infinity;
+    for (const [r, c] of p.shape) {
+      if (r < minR) minR = r; if (r > maxR) maxR = r;
+      if (c < minC) minC = c; if (c > maxC) maxC = c;
+    }
+    const shapeW = (maxC - minC + 1) * cellSize;
+    const shapeH = (maxR - minR + 1) * cellSize;
+    const startX = centerX - shapeW / 2;
+    const startY = centerY - shapeH / 2;
+
+    // Generous hit area for mobile
+    const hitPad = cellSize * 0.5;
+    if (pos.x >= startX - hitPad && pos.x <= startX + shapeW + hitPad &&
+        pos.y >= startY - hitPad && pos.y <= startY + shapeH + hitPad) {
+      
+      dragging = {
+        index: i,
+        x: pos.x,
+        y: pos.y,
+        offsetX: pos.x - startX,
+        offsetY: pos.y - startY,
+        shape: p.shape,
+        colors: p.colors
+      };
+      break;
+    }
+  }
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const pos = getPointerPos(e);
+  dragging.x = pos.x;
+  dragging.y = pos.y;
+});
+
+canvas.addEventListener('pointerup', e => {
+  if (!dragging) return;
+  
+  const pos = getPointerPos(e);
+  const { shape, colors, offsetX, offsetY, index } = dragging;
+  
+  const mouseGridC = Math.round((pos.x - gridOffsetX - offsetX) / cellSize);
+  const mouseGridR = Math.round((pos.y - gridOffsetY - offsetY) / cellSize);
+  
+  let valid = true;
+  for (const [dr, dc] of shape) {
+    const nr = mouseGridR + dr;
+    const nc = mouseGridC + dc;
+    if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) { valid = false; break; }
+    if (grid[nr][nc] !== null) { valid = false; break; }
+  }
+  
+  if (valid && mouseGridC >= 0 && mouseGridR >= 0) {
+    placePiece(shape, mouseGridR, mouseGridC, colors);
+    pieces[index].placed = true;
+    checkClears();
+    
+    if (pieces.every(p => p.placed)) {
+      spawnPieces();
+    } else {
+      checkGameOver();
+    }
+  }
+  
+  dragging = null;
+});
+
+// Polyfill for roundRect
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    if (w < 2 * r) r = w / 2;
+    if (h < 2 * r) r = h / 2;
+    this.beginPath();
+    this.moveTo(x + r, y);
+    this.arcTo(x + w, y, x + w, y + h, r);
+    this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r);
+    this.arcTo(x, y, x + w, y, r);
+    this.closePath();
+    return this;
+  };
+}
+
+// --- Main Loop ---
+function loop() {
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// Start
+init();
+
+})();
+</script>
+</body>
+</html>

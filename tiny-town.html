@@ -1,0 +1,2018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tiny Town — City Builder</title>
+<meta name="claude:search" content="A colorful cartoon city-building game that runs in the browser, set in an endless world that generates as you scroll. You are the mayor: lay roads, bridges and tunnels, zone homes, shops and factories, power the town and keep people happy. Grow through five eras and save up for a rocket to the Moon. Similar in spirit to SimCity, but small and simple.">
+<meta name="description" content="Build roads, zone homes, shops and factories, power your town and keep citizens happy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef0ff; --ink:#16162a; --muted:#575a7d; --card:#ffffff; --edge:#16162a; --focus:#7b61ff;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --bg:#12131f; --ink:#f3f3ff; --muted:#a8acd0; --card:#1d1f35; --edge:#f3f3ff; --focus:#ffd23f; }
+}
+:root[data-theme="dark"]{ --bg:#12131f; --ink:#f3f3ff; --muted:#a8acd0; --card:#1d1f35; --edge:#f3f3ff; --focus:#ffd23f; }
+*{ box-sizing:border-box; }
+:root{ box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+html{ scroll-padding-top:env(safe-area-inset-top,0px); }
+html,body{ margin:0; height:100%; }
+body{ background:var(--bg); color:var(--ink); font-family:'DM Sans',system-ui,sans-serif; line-height:1.45; }
+button{ font:inherit; color:inherit; }
+button:focus-visible, input:focus-visible{ outline:3px solid var(--focus); outline-offset:2px; }
+
+.app{ display:flex; flex-direction:column; height:100%; max-width:1400px; margin:0 auto; padding:14px 16px; gap:12px; }
+
+.top{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+.logo{ font-family:'Fredoka',sans-serif; font-weight:700; font-size:30px; margin:0; line-height:1; letter-spacing:-.01em; }
+.stats{ display:flex; gap:8px; flex-wrap:wrap; flex:1; }
+.stat{ background:var(--card); border:2.5px solid var(--edge); border-radius:12px; padding:3px 12px; box-shadow:3px 3px 0 var(--edge); min-width:84px; }
+.stat.wide{ min-width:110px; }
+.stat .lbl{ display:block; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.stat .val{ font-weight:700; font-size:16px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.stat .val.neg{ color:#e5383b; }
+
+.speed{ display:flex; gap:6px; }
+.sbtn{ background:var(--card); border:2.5px solid var(--edge); border-radius:10px; padding:6px 10px; font-weight:700; font-size:13px; cursor:pointer; min-width:40px; min-height:36px; box-shadow:2px 2px 0 var(--edge); }
+.sbtn[aria-pressed="true"]{ background:var(--ink); color:var(--bg); }
+
+.main{ flex:1; display:flex; gap:14px; min-height:0; }
+.stage{ position:relative; flex:1; min-width:0; background:var(--card); border:3px solid var(--edge); border-radius:16px; box-shadow:6px 6px 0 #3bceac; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+canvas{ position:absolute; left:0; top:0; display:block; touch-action:none; cursor:crosshair; }
+.zoom{ position:absolute; right:10px; bottom:10px; display:flex; flex-direction:column; gap:6px; z-index:2; }
+.zoom .sbtn{ min-width:52px; }
+
+.side{ width:290px; flex-shrink:0; display:flex; flex-direction:column; gap:12px; overflow-y:auto; padding:0 6px 6px 0; }
+.panel{ background:var(--card); border:3px solid var(--edge); border-radius:14px; padding:12px; box-shadow:4px 4px 0 var(--edge); }
+.panel h2{ font-family:'Fredoka',sans-serif; font-size:17px; margin:0 0 8px; }
+
+.tools{ display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.tool{ display:flex; align-items:center; gap:7px; text-align:left; background:var(--card); border:2px solid var(--edge); border-radius:10px; padding:6px 8px; cursor:pointer; min-height:44px; }
+.tool .sw{ width:20px; height:20px; border-radius:6px; border:2px solid #16162a; flex-shrink:0; }
+.tool .tn{ font-weight:700; font-size:13.5px; display:block; line-height:1.15; }
+.tool .tc.tm{ display:block; line-height:1.1; color:#a0703c; }
+.tool .tc{ font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.tool[aria-pressed="true"]{ background:var(--ink); color:var(--bg); }
+.tool[aria-pressed="true"] .tc{ color:var(--bg); opacity:.75; }
+
+.demand{ display:flex; flex-direction:column; gap:6px; }
+.dbar{ display:grid; grid-template-columns:72px 1fr; align-items:center; font-size:13px; font-weight:700; }
+.track{ position:relative; height:12px; border:2px solid var(--edge); border-radius:99px; overflow:hidden; background:var(--bg); }
+.track::after{ content:""; position:absolute; left:50%; top:0; bottom:0; width:2px; background:var(--edge); opacity:.5; }
+.track i{ position:absolute; top:0; bottom:0; background:var(--col); transition:all .3s; }
+.tax{ display:block; margin-top:10px; font-size:13px; font-weight:700; }
+.tax input{ width:100%; accent-color:#7b61ff; }
+.hint{ font-size:12.5px; color:var(--muted); margin:6px 0 0; }
+.info{ font-size:13.5px; min-height:80px; }
+.info b{ font-family:'Fredoka',sans-serif; font-size:15px; }
+.info .row{ display:flex; justify-content:space-between; gap:8px; }
+.info .bad{ color:#e5383b; font-weight:700; }
+.info .good{ color:#2a9d6f; font-weight:700; }
+
+.toast{ position:absolute; top:12px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--bg); font-weight:700; padding:8px 16px; border-radius:99px; font-size:14px; pointer-events:none; white-space:nowrap; max-width:92%; overflow:hidden; text-overflow:ellipsis; }
+
+.mapopts{ display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; margin-top:12px; }
+.mapopts label{ font-size:13px; font-weight:700; display:flex; flex-direction:column; gap:3px; }
+.mapopts select, .mapopts input{ font:inherit; font-size:15px; padding:6px 8px; border:2.5px solid var(--edge); border-radius:10px; background:var(--card); color:var(--ink); min-height:38px; }
+.mapopts input{ width:120px; }
+.overlay{ position:fixed; inset:0; background:rgba(22,22,42,.35); display:flex; align-items:center; justify-content:center; padding:16px; z-index:20; }
+.overlay[hidden]{ display:none; }
+.dialog{ background:var(--card); border:3px solid var(--edge); border-radius:18px; box-shadow:8px 8px 0 #ff6b9d; padding:22px 24px; max-width:480px; width:100%; max-height:92vh; overflow:auto; }
+.dialog .big{ font-family:'Fredoka',sans-serif; font-size:40px; margin:0 0 6px; line-height:1; }
+.dialog ol{ padding-left:20px; margin:10px 0; }
+.dialog li{ margin:5px 0; }
+.cta{ margin-top:12px; background:#3bceac; color:#16162a; border:3px solid #16162a; border-radius:12px; padding:10px 22px; font-weight:700; font-size:17px; cursor:pointer; box-shadow:4px 4px 0 #16162a; }
+.cta:hover{ transform:translate(-1px,-1px); box-shadow:5px 5px 0 #16162a; }
+
+@media (max-width: 860px){
+  .app{ height:auto; min-height:100%; padding:10px; }
+  .main{ flex-direction:column; }
+  .stage{ height:auto; aspect-ratio:3/2; flex:none; }
+  .toast{ white-space:normal; text-align:center; width:max-content; font-size:13px; }
+  .side{ width:100%; overflow:visible; padding:0; }
+  .tools{ grid-template-columns:repeat(4,1fr); }
+  .tool{ flex-direction:column; align-items:center; text-align:center; gap:3px; padding:5px 3px; }
+  .tool .tn{ font-size:12px; }
+  .logo{ font-size:24px; }
+  .stat{ min-width:0; padding:2px 8px; }
+  .stat .val{ font-size:14px; }
+}
+
+.mission .era{ font-size:14px; margin-bottom:4px; }
+.pbar{ height:12px; border:2px solid var(--edge); border-radius:99px; overflow:hidden; background:var(--bg); }
+.pbar i{ display:block; height:100%; width:0; background:#3bceac; transition:width .3s; }
+.pbar.moon i{ background:linear-gradient(90deg,#7b61ff,#ffd23f); }
+.mission .hint span{ color:var(--muted); }
+.mission .hint b{ color:var(--ink); }
+.moonrow{ display:flex; justify-content:space-between; font-size:13px; font-weight:700; margin:10px 0 4px; gap:6px; }
+.cta.small{ font-size:14px; padding:8px 12px; width:100%; margin-top:10px; box-shadow:3px 3px 0 #16162a; }
+.cta:disabled{ background:var(--bg); color:var(--muted); cursor:not-allowed; box-shadow:none; transform:none; border-color:var(--muted); }
+.cta.alt{ background:#ffd23f; }
+.row-btns{ display:flex; gap:10px; flex-wrap:wrap; }
+.dialog.win{ box-shadow:8px 8px 0 #ffd23f; }
+.tool.locked{ opacity:.5; border-style:dashed; }
+.tool .sw{ display:flex; align-items:center; justify-content:center; font-size:10px; }
+
+.dgrid{ display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:8px; }
+.dgrid .sbtn{ text-align:left; }
+.panel input[type="password"]{ font:inherit; font-size:14px; padding:5px 8px; border:2.5px solid var(--edge); border-radius:10px; background:var(--card); color:var(--ink); width:100%; margin-top:4px; }
+.panel select{ font:inherit; font-size:14px; padding:5px 8px; border:2.5px solid var(--edge); border-radius:10px; background:var(--card); color:var(--ink); width:100%; margin-top:4px; }
+.alert{ position:absolute; top:56px; left:50%; transform:translateX(-50%); background:#e5383b; color:#fff; border:3px solid #16162a; font-weight:700; padding:8px 16px; border-radius:12px; z-index:3; pointer-events:none; text-align:center; animation:alertblink 1s steps(2) infinite; }
+.alert[hidden]{ display:none; }
+@keyframes alertblink{ 50%{ background:#ffd23f; color:#16162a; } }
+@media (prefers-reduced-motion: reduce){ .alert{ animation:none; } }
+</style>
+<base target="_blank">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1 class="logo">Tiny Town</h1>
+    <div class="stats" aria-live="polite">
+      <div class="stat"><span class="lbl">Money</span><span class="val" id="s-money">$0</span></div>
+      <div class="stat"><span class="lbl">Materials</span><span class="val" id="s-mat">0</span></div>
+      <div class="stat"><span class="lbl">People</span><span class="val" id="s-pop">0</span></div>
+      <div class="stat"><span class="lbl">Happy</span><span class="val" id="s-happy">--</span></div>
+      <div class="stat" id="s-season-box"><span class="lbl">Season</span><span class="val" id="s-season">🌸 Spring</span></div>
+      <div class="stat"><span class="lbl">Date</span><span class="val" id="s-date">Y1 M1 D1</span></div>
+      <div class="stat wide"><span class="lbl">Era</span><span class="val" id="s-rank">Settlement</span></div>
+      <div class="stat"><span class="lbl">Map</span><span class="val" id="s-seed">#0</span></div>
+    </div>
+    <div class="speed" role="group" aria-label="Game speed">
+      <button class="sbtn" data-speed="0" title="Pause (Space)">❚❚</button>
+      <button class="sbtn" data-speed="1" title="Normal speed">▶</button>
+      <button class="sbtn" data-speed="2" title="Fast">▶▶</button>
+      <button class="sbtn" data-speed="4" title="Fastest">▶▶▶</button>
+      <button class="sbtn" id="mute" title="Sound on/off">🔊</button>
+      <button class="sbtn" id="savebtn" title="Save your game in this browser">Save</button>
+      <button class="sbtn" id="newmap" title="Make a new map">New map</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="stage" id="stage">
+      <canvas id="game" aria-label="Town map"></canvas>
+      <div class="zoom" role="group" aria-label="Map view">
+        <button class="sbtn" id="zin" type="button" title="Zoom in (E)">+</button>
+        <button class="sbtn" id="zout" type="button" title="Zoom out (Q)">&minus;</button>
+        <button class="sbtn" id="zhome" type="button" title="Jump to your town">Town</button>
+      </div>
+      <div class="toast" id="toast" hidden></div>
+      <div class="alert" id="alert" hidden></div>
+    </div>
+
+    <aside class="side">
+      <section class="panel mission">
+        <h2>Moon Mission</h2>
+        <div class="era"><span>Era: <b id="era-name">Settlement</b></span></div>
+        <div class="pbar"><i id="era-bar"></i></div>
+        <p class="hint" id="era-next"></p>
+        <div class="moonrow"><span>🌕 Rocket fund</span><span id="moon-money"></span></div>
+        <div class="pbar moon"><i id="moon-bar"></i></div>
+        <button class="cta small" id="rocket" disabled>Reach the Space Age first</button>
+      </section>
+
+      <section class="panel">
+        <h2>Build</h2>
+        <div class="tools" id="tools"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Materials</h2>
+        <p class="hint" id="mat-hint" style="margin-top:0"></p>
+        <div class="row-btns" style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="sbtn" id="mat-buy" type="button">Buy 10</button>
+          <button class="sbtn" id="mat-sell" type="button">Sell 10</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Demand</h2>
+        <div class="demand">
+          <div class="dbar"><span>Homes</span><div class="track"><i id="d-r" style="--col:#ff6b9d"></i></div></div>
+          <div class="dbar"><span>Shops</span><div class="track"><i id="d-c" style="--col:#7c9bff"></i></div></div>
+          <div class="dbar"><span>Factories</span><div class="track"><i id="d-i" style="--col:#f5b700"></i></div></div>
+        </div>
+        <label class="tax">Tax rate <b id="tax-val">9%</b>
+          <input type="range" id="tax" min="3" max="18" value="9">
+        </label>
+        <p class="hint" id="budget">Next month: --</p>
+      </section>
+
+      <section class="panel">
+        <h2>Save Game</h2>
+        <p class="hint" id="save-hint" style="margin-top:0">Your game saves itself every month and when you close the page.</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="sbtn" id="save-now" type="button">Save now</button>
+          <button class="sbtn" id="save-dl" type="button">Download save file</button>
+          <button class="sbtn" id="save-open" type="button">Open save file</button>
+        </div>
+        <input type="file" id="save-file" accept=".json,application/json" hidden>
+      </section>
+
+      <section class="panel">
+        <h2>Disasters</h2>
+        <label class="tax">How often
+          <select id="dfreq"><option value="off">Off</option><option value="rare" selected>Rare</option><option value="normal">Normal</option><option value="wild">Wild (giant meteors)</option></select>
+        </label>
+        <p class="hint" id="dhint"></p>
+      </section>
+
+      <section class="panel" id="debug">
+        <h2>Debug</h2>
+        <div id="dlock">
+          <label class="tax">Password <input type="password" id="dpass" autocomplete="off" inputmode="numeric"></label>
+          <button class="sbtn" id="dunlock" type="button" style="margin-top:8px">Unlock</button>
+          <p class="hint" id="dmsg">Enter the password to start disasters yourself.</p>
+        </div>
+        <div id="dtools" hidden>
+          <label class="hint" style="display:flex;gap:6px;align-items:center;margin:0 0 8px"><input type="checkbox" id="dskip"> Skip the warning (strike now)</label>
+          <div class="dgrid">
+            <button class="sbtn" data-dis="flood">🌊 Flood</button><button class="sbtn" data-dis="storm">⚡ Storm</button>
+            <button class="sbtn" data-dis="fire">🔥 Wildfire</button><button class="sbtn" data-dis="quake">🌋 Quake</button>
+            <button class="sbtn" data-dis="meteor">☄️ Meteors</button><button class="sbtn" data-dis="tornado">🌪️ Tornado</button>
+            <button class="sbtn" data-met="0">☄️ Small</button><button class="sbtn" data-met="1">☄️ Big 3×3</button>
+            <button class="sbtn" data-met="2">☄️ Giant 5×5</button><button class="sbtn" data-dbg="out">🧯 Put out fires</button>
+            <button class="sbtn" data-dbg="year">⏩ Skip to Year 2</button><button class="sbtn" data-dbg="cash">💰 +$1B</button><button class="sbtn" data-dbg="mat">🧱 +500 mat</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Info</h2>
+        <div id="info" class="info">Hover over a square to see details.</div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<div class="overlay" id="intro">
+  <div class="dialog">
+    <h2 class="big" id="intro-title">Tiny Town</h2>
+    <div id="continue-box" hidden style="margin:4px 0 12px;padding:10px 12px;background:#fff4c2;border:2.5px solid var(--edge);border-radius:12px">
+      <b>Saved game found</b> <span class="hint" id="continue-info" style="margin:0"></span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button class="cta" id="continue" style="margin-top:0">Continue saved game</button>
+        <button class="sbtn" id="delsave" type="button">Delete save</button>
+      </div>
+    </div>
+    <p>You're the new mayor of an empty land with <b>$100 million</b>. Your goal: grow a city rich enough to build a <b>$5 billion rocket to the Moon</b>. Prices are real-world: a road block costs $2M and a gas power plant $400M.</p>
+    <ol>
+      <li><b>Lay roads.</b> Every building needs a road right next to it.</li>
+      <li><b>Zone homes, shops and factories.</b> They build themselves when people want them (watch the Demand bars).</li>
+      <li><b>Get power.</b> Start with Solar Farms; bigger plants unlock later.</li>
+      <li><b>Keep people happy.</b> Parks help. Factories make smog that nearby homes hate.</li>
+      <li><b>Climb the eras.</b> Settlement → Town → City → Metropolis → Space Age. Each one unlocks new buildings and a cash grant.</li>
+      <li><b>Cross the land.</b> Use the <b>Bridge</b> tool to carry a road over water and the <b>Tunnel</b> tool to drive through a mountain. Beaches only take homes.</li>
+      <li><b>Gather materials.</b> Every building costs materials as well as money. Factories, Quarries, Sawmills, Brickworks, Mines, Recycling Centers and the Space Foundry make them each month, cutting down trees gives wood, and you can buy or sell them in the Materials panel. The Moon rocket needs 300 too.</li>
+      <li><b>Watch the seasons.</b> Each year has Spring, Summer, Autumn and Winter. They change how fast buildings grow, how much you earn and pay, how fires spread and which disasters strike. Winter brings snow to cooler lands.</li>
+      <li><b>Explore the biomes.</b> Travel far enough and the land changes: meadows, autumn woods, snowy forests, tundra, deserts, savannas, jungles and swamps.</li>
+      <li><b>Stay ready.</b> After the first year, floods, lightning storms, wildfires, earthquakes, meteors and tornadoes can strike. A siren sounds first, and relief money pays 40% of the damage. Change how often in the Disasters panel.</li>
+    </ol>
+    <p class="hint"><b>Saving:</b> the game saves itself every month and when you close the page. Use the Save Game panel to save any time or download a save file.</p>
+    <p class="hint">Click or drag to build. Right-click or pick Bulldoze to clear. Keys: 1–0 pick tools, R bridge, T tunnel, B bulldoze, Space pauses.</p>
+    <p class="hint"><b>Look around:</b> mouse wheel, arrow keys or WASD scroll the map. Ctrl + wheel, Q / E or the +/− buttons zoom. The Town button jumps back to your buildings. Drag with the middle mouse button, Shift + drag, or the Move map tool.</p>
+    <div class="mapopts">
+      <label>Map seed
+        <input id="seed" type="number" min="0" inputmode="numeric">
+      </label>
+      <button class="sbtn" id="reroll" type="button" title="Generate a different map">New world</button>
+    </div>
+    <p class="hint">The world is endless. New land appears as you scroll, in every direction. Every seed makes a different world, and the same seed always makes the same world, so you can share good ones with friends.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button class="cta" id="start">Start building</button>
+      <button class="sbtn" id="loadfile-intro" type="button" style="margin-top:12px">Open a save file…</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="over" hidden>
+  <div class="dialog">
+    <h2 class="big">Bankrupt!</h2>
+    <p id="over-text">The town ran out of money.</p>
+    <button class="cta" id="restart">Try again</button>
+  </div>
+</div>
+
+<div class="overlay" id="win" hidden>
+  <div class="dialog win">
+    <h2 class="big">You reached the Moon!</h2>
+    <p id="win-text"></p>
+    <div class="row-btns"><button class="cta" id="keep">Keep building</button><button class="cta alt" id="win-new">New map</button></div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+// ---------- Config ----------
+const DAY_MS = 700;               // real ms per in-game day at 1x
+// Real-world-style prices (US dollars). One square = one city block.
+const BRIDGE_COST = 25e6, TUNNEL_COST = 40e6, TREE_CLEAR = 20e3, ROCKET_COST = 5e9;
+// ---------- Materials: a second currency ----------
+// every build costs materials as well as money. Factories and quarries make them each month,
+// clearing trees gives wood, digging tunnels gives stone, and the market trades them for money.
+const MAT = { road:1, bridge:4, tunnel:3, house:1, shop:2, factory:3, park:1, solar:8, quarry:0, lumber:2, firehouse:6, library:10, brick:10, stadium:40, mine:15, wind:15, recycle:20, fusion:80, foundry:60, school:12, power:25, hospital:20, university:30, launchpad:80, bulldoze:0, pan:0 };
+const ROCKET_MAT = 300, TREE_WOOD = 2, TUNNEL_STONE = 2, START_MAT = 60;
+const MAT_BUY = 500e3, MAT_SELL = 200e3;          // market price per material
+const QUARRY_MAKES = 8;                            // materials a month from a working quarry
+const FACTORY_MAKES = [0, 2, 4, 6];                // materials a month by factory level
+// buildings that make materials every month (when they have road + power)
+const MAKER = {
+  quarry:  t => QUARRY_MAKES,
+  lumber:  t => Math.round(Math.min(8, within(t, 2, o => o.type === 'tree')) * SAWMILL_MULT[season()]),            // 1 per tree within 2 squares, up to 8
+  brick:   t => 15,
+  mine:    t => 30,
+  recycle: t => Math.min(60, Math.floor(S.pop / 400)),                         // 1 per 400 people, up to 60
+  foundry: t => 80,
+};
+const FIRE_RANGE = 6;
+const TOOLS = [
+  { id:'road',      name:'Road',        cost:2e6,    color:'#9aa0b4', tier:0, key:'1' },
+  { id:'bridge',    name:'Bridge',      cost:BRIDGE_COST, color:'#b08a5a', tier:0, key:'r' },
+  { id:'tunnel',    name:'Tunnel',      cost:TUNNEL_COST, color:'#7d7a93', tier:0, key:'t' },
+  { id:'house',     name:'Homes',       cost:250e3,  color:'#ff6b9d', tier:0, key:'2' },
+  { id:'shop',      name:'Shops',       cost:500e3,  color:'#7c9bff', tier:0, key:'3' },
+  { id:'factory',   name:'Factory',     cost:2e6,    color:'#ffd23f', tier:0, key:'4' },
+  { id:'park',      name:'Park',        cost:1e6,    color:'#5cc96b', tier:0, key:'5' },
+  { id:'solar',     name:'Solar Farm',  cost:30e6,   color:'#4cc9f0', tier:0, key:'6' },
+  { id:'quarry',    name:'Quarry',      cost:8e6,    color:'#c9a27e', tier:0, key:'m' },
+  { id:'lumber',    name:'Sawmill',     cost:5e6,    color:'#a0703c', tier:0, key:'l' },
+  { id:'firehouse', name:'Fire Station',cost:15e6,   color:'#d62828', tier:0, key:'f' },
+  { id:'school',    name:'School',      cost:40e6,   color:'#ff9f43', tier:1, key:'7' },
+  { id:'power',     name:'Gas Plant',   cost:400e6,  color:'#9be7ff', tier:1, key:'8' },
+  { id:'library',   name:'Library',     cost:25e6,   color:'#2a9d8f', tier:1, key:'y' },
+  { id:'brick',     name:'Brickworks',  cost:30e6,   color:'#c8553d', tier:1, key:'k' },
+  { id:'hospital',  name:'Hospital',    cost:150e6,  color:'#ffffff', tier:2, key:'9' },
+  { id:'stadium',   name:'Stadium',     cost:200e6,  color:'#80ed99', tier:2, key:'u' },
+  { id:'mine',      name:'Mine',        cost:80e6,   color:'#5c5470', tier:2, key:'n' },
+  { id:'university',name:'University',  cost:300e6,  color:'#c77dff', tier:3, key:'0' },
+  { id:'wind',      name:'Wind Farm',   cost:90e6,   color:'#e0fbfc', tier:3, key:'i' },
+  { id:'recycle',   name:'Recycling',   cost:120e6,  color:'#52b788', tier:3, key:'c' },
+  { id:'launchpad', name:'Launch Pad',  cost:1.2e9,  color:'#e9ecef', tier:4, key:'-' },
+  { id:'fusion',    name:'Fusion',      cost:1e9,    color:'#ff70a6', tier:4, key:'o' },
+  { id:'foundry',   name:'Foundry',     cost:600e6, color:'#ffb703', tier:4, key:'p' },
+  { id:'bulldoze',  name:'Bulldoze',    cost:50e3,   color:'#e5383b', tier:0, key:'b' },
+  { id:'pan',       name:'Move map',    cost:0,      color:'#ffffff', tier:0, key:'h' },
+];
+const TOOL = Object.fromEntries(TOOLS.map(t => [t.id, t]));
+const POWER = { solar:3, power:7, wind:5, fusion:12 };                 // power range (squares) by plant type
+const UPKEEP = { lumber:80e3, firehouse:400e3, library:500e3, brick:600e3, stadium:3e6, mine:1.5e6, wind:800e3, recycle:2e6, fusion:12e6, foundry:8e6, quarry:100e3, road:10e3, park:15e3, solar:150e3, school:1e6, power:3e6, hospital:5e6, university:4e6, launchpad:10e6 };
+const POP = [0, 120, 350, 900];                      // residents per house level
+const JOBS = { shop:[0,140,360,700], factory:[0,220,520,1000] };
+const K = 25;                                        // population scale used by demand maths
+// Progression: each era unlocks new buildings
+const ERAS = [
+  { name:'Settlement', pop:0,      grant:0,     mat:0,   unlock:'Roads, homes, shops, factories, parks, solar, quarries, sawmills, fire stations' },
+  { name:'Town',       pop:2000,   grant:50e6,  mat:40,  unlock:'School, Gas Power Plant, Library and Brickworks' },
+  { name:'City',       pop:8000,   grant:250e6, mat:120, unlock:'Hospital, Stadium, Mine and skyscraper homes (level 3)' },
+  { name:'Metropolis', pop:15000,  grant:500e6, mat:250, unlock:'University, Wind Farm and Recycling Center' },
+  { name:'Space Age',  pop:25000,  grant:1e9,   mat:400, unlock:'Launch Pad, Fusion Plant, Space Foundry, then the $5B Moon rocket', needs:'university' },
+];
+const CIVIC = new Set(['school','hospital','university','launchpad','firehouse','library','stadium']);
+const NEEDS_SERVICE = new Set(['quarry','lumber','brick','mine','recycle','foundry','firehouse','library','stadium']);   // show road/power warnings
+const ZONES = new Set(['house','shop','factory']);
+
+// ---------- State ----------
+let S;
+function rng(seed){ return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+
+// Seeded value noise (fractal) for terrain
+function makeNoise(rand){
+  const N = 256, perm = [], val = [];
+  for (let i = 0; i < N; i++){ perm[i] = i; val[i] = rand(); }
+  for (let i = N - 1; i > 0; i--){ const j = Math.floor(rand() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+  const h = (x, y) => val[perm[(perm[x & 255] + y) & 255]];
+  const sm = t => t * t * (3 - 2 * t);
+  const n2 = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = sm(x - xi), yf = sm(y - yi);
+    const a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1);
+    return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf;
+  };
+  return (x, y, oct = 4) => { let f = 1, amp = 1, sum = 0, tot = 0; for (let o = 0; o < oct; o++){ sum += n2(x * f, y * f) * amp; tot += amp; f *= 2; amp *= 0.5; } return sum / tot; };
+}
+function pct(arr, p){ const a = [...arr].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(a.length * p))]; }
+
+// ---------- The world: endless, made of 16x16 chunks that appear as you explore ----------
+// Every square is worked out from the map seed alone, so the same seed always gives the same land,
+// and far-away land you never touched can be forgotten and re-made exactly the same later.
+const CS = 16;
+const NATURAL = new Set(['grass', 'sand', 'water', 'tree', 'rock']);
+const isBuiltType = type => !NATURAL.has(type);
+function hash2(x, y, s){                      // a repeatable "random" number from 0 to 1 for a square
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+let mapSeed = 0;
+function makeTerrain(seed){
+  const rand = rng(seed * 7919 + 13);
+  const elevN = makeNoise(rand), moistN = makeNoise(rand), detailN = makeNoise(rand), riverN = makeNoise(rand), broadN = makeNoise(rand);
+  const tempN = makeNoise(rand), wetN = makeNoise(rand);   // big, slow layers that pick the biome
+  // per-world personality
+  const waterLevel = 0.08 + rand() * 0.14;    // 8%-22% of the land is lake/sea
+  const forestAmt = 0.35 + rand() * 0.3;
+  const rockAmt = 0.03 + rand() * 0.05;
+  const scale = 0.05 + rand() * 0.035;      // bigger lakes, forests and mountains than a small map would have
+  const ox = rand() * 100, oy = rand() * 100, rox = rand() * 100, roy = rand() * 100;
+  const rScale = 0.02 + rand() * 0.015;
+  const riverHalf = rand() < 0.15 ? 0 : 0.5 + rand() * 0.9;   // half-width in squares; some worlds have no rivers
+  // fine hills and lakes, plus a slow layer that makes big seas, plains and highlands as you travel
+  const elevAt = (x, y) => elevN(ox + x * scale, oy + y * scale, 4) * 0.72 + broadN(oy + x * scale * 0.22, ox + y * scale * 0.22, 2) * 0.28;
+  const moistAt = (x, y) => moistN(ox + 50 + x * scale * 1.6, oy + 50 + y * scale * 1.6, 3);
+  // water / beach / mountain / forest cut-offs, measured on a big patch of land around the start
+  const es = [], ms = [];
+  for (let y = -240; y < 240; y += 6) for (let x = -240; x < 240; x += 6){ es.push(elevAt(x, y)); ms.push(moistAt(x, y)); }
+  const wT = pct(es, waterLevel), sT = pct(es, waterLevel + 0.05), rT = pct(es, 1 - rockAmt), fT = pct(ms, 1 - forestAmt);
+  // rivers follow the 0.5 contour line of a slow noise map; dividing by the slope keeps them an even width
+  const rv = (x, y) => riverN(rox + x * rScale, roy + y * rScale, 3);
+  const riverAt = (x, y) => {
+    if (!riverHalf) return false;
+    const grad = Math.hypot(rv(x + 0.5, y) - rv(x - 0.5, y), rv(x, y + 0.5) - rv(x, y - 0.5)) + 0.004;
+    return Math.abs(rv(x, y) - 0.5) / grad < riverHalf;
+  };
+  // ---- biomes: a slow temperature map and a slow wetness map, so each biome spans 100+ squares ----
+  const bS = 0.009, bx = rand() * 100, by = rand() * 100;
+  const tempAt = (x, y) => tempN(bx + x * bS, by + y * bS, 3) + (detailN(x * 0.12 + 7, y * 0.12 + 7, 2) - 0.5) * 0.04;
+  const wetAt = (x, y) => wetN(by + x * bS, bx + y * bS, 3) + (detailN(x * 0.12 + 31, y * 0.12 + 31, 2) - 0.5) * 0.04;
+  const ts = [], ws = [];
+  for (let y = -900; y < 900; y += 30) for (let x = -900; x < 900; x += 30){ ts.push(tempAt(x, y)); ws.push(wetAt(x, y)); }
+  const cold = pct(ts, 0.2), hot = pct(ts, 0.78), dry = pct(ws, 0.33), wet = pct(ws, 0.68);
+  const biomeAt = (x, y) => {
+    const t = tempAt(x, y), w = wetAt(x, y);
+    if (t < cold) return w < dry ? 'tundra' : 'snow';
+    if (t > hot) return w < dry ? 'desert' : w > wet ? 'jungle' : 'savanna';
+    if (w > wet) return 'swamp';
+    if (w < dry) return 'autumn';
+    return 'meadow';
+  };
+  const base = (x, y) => {
+    const e = elevAt(x, y), bio = biomeAt(x, y), h = hash2(x, y, seed + 4242);
+    if (e < wT) return 'water';
+    if (e <= rT && riverAt(x, y)) return bio === 'desert' && h < 0.6 ? 'sand' : 'water';   // desert rivers are mostly dry beds
+    if (bio === 'swamp' && detailN(x * 0.3 + 60, y * 0.3 + 60, 2) > 0.6) return 'water'; // swamps are full of little ponds
+    if (bio === 'desert' && e > rT - 0.015 && e <= rT) return 'rock';                    // desert mesas spread a bit wider
+    if (e < sT) return 'sand';
+    if (e > rT) return 'rock';
+    const m = moistAt(x, y), d = detailN(x * 0.6, y * 0.6, 2);
+    switch (bio){
+      case 'desert':  return h < 0.025 ? 'tree' : 'grass';                       // scattered cacti
+      case 'savanna': return h < 0.05 || (m > fT + 0.08 && d > 0.55) ? 'tree' : 'grass';   // lone acacias
+      case 'tundra':  return h < 0.03 ? 'tree' : 'grass';                        // bare, windswept
+      case 'jungle':  return m > fT - 0.12 && d > 0.25 ? 'tree' : 'grass';       // thick rainforest
+      case 'swamp':   return m > fT - 0.05 && d > 0.4 ? 'tree' : 'grass';
+      case 'snow':    return m > fT - 0.04 && d > 0.35 ? 'tree' : 'grass';       // pine forests
+      default:        return m > fT && d > 0.35 ? 'tree' : 'grass';
+    }
+  };
+  base.biome = biomeAt;
+  return base;
+}
+// find flat, dry land near the middle of the world to start on
+function findStart(base){
+  const wetRock = (cx, cy) => { let n = 0; for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++){ const t = base(cx + x, cy + y); if (t === 'water' || t === 'rock') n++; } return n / 169; };
+  let best = null;
+  for (let r = 0; r <= 90; r += 3){
+    const cands = [];
+    if (r === 0) cands.push([0, 0]);
+    for (let i = -r; r && i <= r; i += 3) cands.push([i, -r], [i, r], [-r, i], [r, i]);
+    for (const [x, y] of cands){ const sc = wetRock(x, y); if (sc < 0.06) return { x, y }; if (!best || sc < best.sc) best = { x, y, sc }; }
+  }
+  return { x:best.x, y:best.y };
+}
+const chunkKey = (cx, cy) => (cx + 32768) * 65536 + (cy + 32768);
+function genChunk(cx, cy){
+  const x0 = cx * CS, y0 = cy * CS, N = CS + 2, grid = new Array(N * N), base = S.base;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) grid[j * N + i] = base(x0 + i - 1, y0 + j - 1);   // chunk plus a 1-square border
+  const tiles = new Array(CS * CS);
+  for (let j = 0; j < CS; j++) for (let i = 0; i < CS; i++){
+    const x = x0 + i, y = y0 + j, at = (a, b) => grid[(j + 1 + b) * N + (i + 1 + a)];
+    let type = at(0, 0);
+    // some squares beside water turn to sand
+    if (type !== 'water' && type !== 'rock' && (at(1, 0) === 'water' || at(-1, 0) === 'water' || at(0, 1) === 'water' || at(0, -1) === 'water') && hash2(x, y, S.seed + 99) < 0.3) type = 'sand';
+    // a clear starting meadow
+    if (type !== 'water' && Math.hypot((x - S.start.x) * 0.8, y - S.start.y) < 3.4) type = 'grass';
+    tiles[j * CS + i] = { x, y, type, biome:base.biome(x, y), level:0, powered:false, road:false, happy:50, work:1, age:0, var:hash2(x, y, S.seed) };
+  }
+  const ch = { cx, cy, tiles, mod:false };
+  S.chunks.set(chunkKey(cx, cy), ch);
+  return ch;
+}
+function tile(x, y){
+  const ch = S.chunks.get(chunkKey(x >> 4, y >> 4)) || genChunk(x >> 4, y >> 4);
+  return ch.tiles[((y & 15) << 4) | (x & 15)];
+}
+// Tiles the player has built on. The simulation only loops over these, however big the world gets.
+function B(){ if (S.builtDirty){ S.builtArr = Array.from(S.builtSet); S.builtDirty = false; } return S.builtArr; }
+function noteChange(t){
+  t.ch = 1;                                                                     // remember this square changed, so it gets saved
+  if (isBuiltType(t.type)) S.builtSet.add(t); else S.builtSet.delete(t);
+  S.builtDirty = true;
+  const ch = S.chunks.get(chunkKey(t.x >> 4, t.y >> 4)); if (ch) ch.mod = true;     // never forget chunks you changed
+}
+// forget far-away chunks you have not touched (they come back identical if you return)
+function pruneChunks(){
+  if (S.chunks.size <= 700) return;
+  const ccx = (cam.x + VW / 2) / TS / CS, ccy = (cam.y + VH / 2) / TS / CS, far = [];
+  for (const [key, ch] of S.chunks) if (!ch.mod) far.push([(ch.cx - ccx) ** 2 + (ch.cy - ccy) ** 2, key]);
+  far.sort((a, b) => b[0] - a[0]);
+  for (let i = 0; i < far.length && S.chunks.size > 500; i++) S.chunks.delete(far[i][1]);
+}
+
+function newGame(seed){
+  mapSeed = (seed == null || isNaN(seed)) ? Math.floor(Math.random() * 900000) + 100000 : seed;
+  const base = makeTerrain(mapSeed), start = findStart(base);
+  S = {
+    base, start, chunks:new Map(), builtSet:new Set(), builtArr:[], builtDirty:false,
+    money:100e6, mat:START_MAT, day:0, tier:0, launched:false, won:false, rocketY:0, speed:1, tax:9, tool:'road',
+    pop:0, jobs:0, happy:50, demand:{ r:0.6, c:0.2, i:0.4 },
+    debtMonths:0, over:false, started:false,
+    lastIncome:0, lastExpense:0, smoke:[], cars:[], walkers:[], acc:0, seed:mapSeed,
+    freq:'rare', cur:null, nextDis:360 + Math.floor(Math.random() * 720), fires:new Set(), fx:[], shake:0, flash:0, dmg:0, paid:0,
+  };
+}
+function neighbors4(t){ return [tile(t.x+1,t.y), tile(t.x-1,t.y), tile(t.x,t.y+1), tile(t.x,t.y-1)].filter(Boolean); }
+function within(t, r, pred){ let n = 0; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++){ const o = tile(t.x+x, t.y+y); if (o && o !== t && pred(o)) n++; } return n; }
+
+// ---------- Sound ----------
+let actx = null, muted = false;
+function sfx(freq, dur = 0.08, type = 'square', vol = 0.06, slide = 0){
+  if (muted) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime;
+    o.type = type; o.frequency.setValueAtTime(freq, t0);
+    if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t0 + dur);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+  } catch (e) {}
+}
+const SND = {
+  place: () => sfx(520, 0.06, 'triangle', 0.08, 1.4),
+  road:  () => sfx(260, 0.04, 'square', 0.03),
+  doze:  () => sfx(140, 0.12, 'sawtooth', 0.05, 0.5),
+  no:    () => sfx(110, 0.15, 'square', 0.05),
+  coin:  () => { sfx(880, 0.07, 'square', 0.04); setTimeout(() => sfx(1320, 0.1, 'square', 0.04), 70); },
+  grow:  () => sfx(700, 0.05, 'sine', 0.03, 1.5),
+  rank:  () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => sfx(f, 0.18, 'triangle', 0.07), i * 110)),
+};
+
+// ---------- Building ----------
+function canPlace(t, id){
+  if (!t) return { ok:false, why:'Off the map' };
+  if (id === 'pan') return { ok:false, why:'' };
+  if (id === 'bulldoze'){
+    if (t.type === 'grass' || t.type === 'sand'){ if (!t.scorch) return { ok:false, why:'Nothing to clear' }; return S.money >= 30e3 ? { ok:true, cost:30e3, why:'' } : { ok:false, why:'Not enough money', cost:30e3 }; }
+    if (t.type === 'rock') return { ok:false, why:'Mountains can’t be bulldozed' };
+    if (t.type === 'water') return { ok:false, why:'Can’t clear water' };
+    const back = t.type === 'tree' ? TREE_WOOD : Math.floor((MAT[t.bridge ? 'bridge' : t.tunnel ? 'tunnel' : t.type] || 0) / 2);   // salvage
+    return { ok: S.money >= TOOL.bulldoze.cost, why: S.money >= TOOL.bulldoze.cost ? '' : 'Not enough money', cost: TOOL.bulldoze.cost, mat:0, gain:back };
+  }
+  if (TOOL[id].tier > S.tier) return { ok:false, why:`Unlocks in the ${ERAS[TOOL[id].tier].name} era` };
+  if (id === 'launchpad' && B().some(o => o.type === 'launchpad')) return { ok:false, why:'You only need one launch pad' };
+  // Bridges only go over water, tunnels only go through mountains
+  if (id === 'bridge'){
+    if (t.type !== 'water') return { ok:false, why: t.type === 'rock' ? 'Bridges go over water. Use a Tunnel for mountains' : 'Bridges can only go over water' };
+    return payCheck(BRIDGE_COST, MAT.bridge, 0);
+  }
+  if (id === 'tunnel'){
+    if (t.type !== 'rock') return { ok:false, why: t.type === 'water' ? 'Tunnels go through mountains. Use a Bridge for water' : 'Tunnels can only go through mountains' };
+    return payCheck(TUNNEL_COST, MAT.tunnel, TUNNEL_STONE);
+  }
+  if (t.type === 'water') return { ok:false, why: id === 'road' ? 'Use the Bridge tool to cross water' : 'Can’t build on water' };
+  if (t.type === 'rock') return { ok:false, why: id === 'road' ? 'Use the Tunnel tool to go through a mountain' : 'Can’t build on a mountain' };
+  if (t.type === 'sand' && id !== 'house' && id !== 'road') return { ok:false, why:'Only homes (and roads) can go on sand' };
+  if (t.type !== 'grass' && t.type !== 'sand' && t.type !== 'tree') return { ok:false, why:'Already built here' };
+  if ((id === 'quarry' || id === 'mine') && !neighbors4(t).some(n => n.type === 'rock' || n.tunnel)) return { ok:false, why:`A ${TOOL[id].name} must be right next to a mountain` };
+  if (id === 'lumber' && within(t, 2, o => o.type === 'tree') === 0) return { ok:false, why:'A Sawmill needs trees within 2 squares' };
+  return payCheck(TOOL[id].cost + (t.type === 'tree' ? TREE_CLEAR : 0), MAT[id] || 0, t.type === 'tree' ? TREE_WOOD : 0);
+}
+// money + materials check. Wood from a cleared tree (or stone from a tunnel) counts toward the cost.
+function payCheck(cost, mat, gain){
+  if (S.money < cost) return { ok:false, why:'Not enough money', cost, mat, gain };
+  if (S.mat + gain < mat) return { ok:false, why:`Not enough materials (needs ${mat}, you have ${S.mat}). Build a Quarry or Sawmill, or buy some`, cost, mat, gain };
+  return { ok:true, cost, mat, gain, why:'' };
+}
+function place(t, id, silent){
+  const c = canPlace(t, id);
+  if (!c.ok){ if (!silent && id !== 'pan') { SND.no(); toast(c.why); } return false; }
+  S.money -= c.cost; S.mat += (c.gain || 0) - (c.mat || 0);
+  if (id === 'bulldoze'){
+    // a bridge leaves water behind, a tunnel leaves the mountain behind
+    t.type = t.bridge ? 'water' : t.tunnel ? 'rock' : (t.ground === 'sand' ? 'sand' : 'grass');
+    t.level = 0; t.bridge = false; t.tunnel = false; t.scorch = false; t.fire = 0; S.fires.delete(t); SND.doze();
+    noteChange(t);
+  } else {
+    // bridges and tunnels are special roads, so cars, power and road access all just work
+    const isSpan = id === 'bridge' || id === 'tunnel';
+    t.bridge = id === 'bridge'; t.tunnel = id === 'tunnel';
+    if (t.type === 'sand') t.ground = 'sand';
+    t.type = isSpan ? 'road' : id; t.level = ZONES.has(id) ? 0 : 1; t.age = 0; t.happy = 55; t.scorch = false; t.fire = 0; S.fires.delete(t);
+    isSpan || id === 'road' ? SND.road() : SND.place();
+    noteChange(t);
+  }
+  refresh();
+  return true;
+}
+
+// ---------- Simulation ----------
+function refresh(){
+  // power + road access + totals, no growth
+  const plants = B().filter(t => POWER[t.type]);
+  for (const t of B()){
+    t.road = neighbors4(t).some(n => n.type === 'road' && !(n.out > S.day));
+    t.powered = !!POWER[t.type] || (!(t.out > S.day) && plants.some(p => Math.max(Math.abs(p.x - t.x), Math.abs(p.y - t.y)) <= POWER[p.type]));
+  }
+  let pop = 0, shopJobs = 0, facJobs = 0, schoolSeats = 0;
+  for (const t of B()){
+    if (t.type === 'house') pop += POP[t.level];
+    if (t.type === 'shop' && active(t)) shopJobs += JOBS.shop[t.level];
+    if (t.type === 'factory' && active(t)) facJobs += JOBS.factory[t.level];
+    if (t.type === 'school' && active(t)) schoolSeats += 120;
+  }
+  S.pop = pop; S.shopJobs = shopJobs; S.facJobs = facJobs; S.jobs = shopJobs + facJobs; S.schoolSeats = schoolSeats;
+  const base = pop < 30 * K ? 0.5 : 0;
+  S.demand.r = clamp((S.jobs * 1.15 - pop) / Math.max(25 * K, pop * 0.4) + base + (S.tax < 8 ? 0.15 : 0) - (S.tax > 12 ? 0.25 : 0), -1, 1);
+  S.demand.c = clamp((pop * 0.38 - shopJobs) / Math.max(15 * K, pop * 0.25) - (S.tax > 13 ? 0.2 : 0), -1, 1);
+  S.demand.i = clamp((pop * 0.62 - facJobs) / Math.max(20 * K, pop * 0.3) + (pop < 30 * K ? 0.4 : 0) - (S.tax > 13 ? 0.2 : 0), -1, 1);
+  const houses = B().filter(t => t.type === 'house' && t.level > 0);
+  const w = houses.reduce((a, t) => a + POP[t.level], 0);
+  S.happy = w ? Math.round(houses.reduce((a, t) => a + t.happy * POP[t.level], 0) / w) : 50;
+}
+function active(t){ return t.road && t.powered; }
+function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+
+function houseHappy(t){
+  let h = 55;
+  h += Math.min(24, within(t, 3, o => o.type === 'park') * 8);
+  h += Math.min(10, within(t, 2, o => o.type === 'tree') * 2);
+  h -= within(t, 3, o => o.type === 'factory' && o.level > 0) * 9;
+  if (!t.powered) h -= 25;
+  if (!t.road) h -= 25;
+  h -= within(t, 3, o => o.type === 'brick' && active(o)) * 7;                       // brickworks smog
+  if (within(t, 4, o => o.type === 'library' && active(o)) > 0) h += 6;
+  if (within(t, 8, o => o.type === 'stadium' && active(o)) > 0) h += 8;
+  if (within(t, 5, o => o.type === 'school' && active(o)) > 0) h += 10;
+  else if (S.pop > 3000) h -= 8;
+  if (within(t, 7, o => o.type === 'hospital' && active(o)) > 0) h += 10;
+  else if (S.pop > 15000) h -= 10;
+  h -= (S.tax - 9) * 3;
+  const unemployed = S.pop > 0 ? Math.max(0, S.pop - S.jobs) / S.pop : 0;
+  h -= unemployed * 30;
+  if (within(t, 4, o => o.type === 'shop' && o.level > 0) > 0) h += 6;
+  return clamp(Math.round(h), 0, 100);
+}
+
+function stepDay(){
+  S.day++;
+  refresh();
+  const workForce = S.jobs > 0 ? Math.min(1, S.pop / S.jobs) : 1;
+  for (const t of B()){
+    if (!ZONES.has(t.type)) continue;
+    t.age++;
+    if (t.type === 'house') t.happy = houseHappy(t);
+    else t.work = workForce;
+    const ok = active(t);
+    const d = t.type === 'house' ? S.demand.r : t.type === 'shop' ? S.demand.c : S.demand.i;
+    const max = (S.tier < 2) ? 2 : (t.type === 'house' && t.happy < 68 ? 2 : 3);
+    const good = t.type === 'house' ? t.happy >= 45 : workForce > 0.55;
+    if (ok && good && d > 0 && t.level < max && Math.random() < (0.05 + d * 0.08) * GROWTH_MULT[season()]){
+      t.level++; if (t.level >= 2) SND.grow();
+    } else if (t.level > 0 && (!ok || (t.type === 'house' && t.happy < 30) || d < -0.6) && Math.random() < 0.04){
+      t.level--;
+    }
+    if (t.type === 'factory' && t.level > 0 && ok && Math.random() < 0.18)
+      S.smoke.push({ x:t.x + 0.62, y:t.y + 0.18, life:1, dx:(Math.random() - 0.5) * 0.01 });
+  }
+  dayDisasters();
+  refresh();
+  if (S.day % 30 === 0){ monthEnd(); if (!S.over) saveGame(false); }
+  if (S.day % 90 === 0){ const se = SEASONS[season()]; toast(`${se.icon} ${se.name} is here! ${se.note}`, 6000); }
+  // rank ups
+  checkEra();
+}
+function eraReady(i){
+  const e = ERAS[i]; if (!e) return false;
+  if (S.pop < e.pop) return false;
+  if (e.needs && !B().some(t => t.type === e.needs && active(t))) return false;
+  return true;
+}
+function checkEra(){
+  while (eraReady(S.tier + 1)){
+    S.tier++;
+    const e = ERAS[S.tier];
+    S.money += e.grant; S.mat += e.mat || 0; SND.rank();
+    toast(`${e.name} era! Unlocked: ${e.unlock}. +${fmtMoney(e.grant)} and +${e.mat || 0} materials`, 5000);
+    buildTools();
+  }
+}
+function budget(){
+  const employed = Math.min(S.pop, S.jobs);
+  // ~$2,000 per resident per month at 9% tax, plus business taxes
+  let income = Math.round(employed * S.tax * 170 + S.pop * S.tax * 55);
+  const uni = Math.min(2, B().filter(t => t.type === 'university' && active(t)).length);
+  const boost = 1 + uni * 0.25;
+  for (const t of B()){
+    if (t.type === 'shop' && active(t)) income += Math.round(SHOP_MULT[season()] * t.level * S.tax * 55e3 * boost * Math.min(1, S.pop / Math.max(1, S.shopJobs * 2.2)) * (t.work || 1));
+    if (t.type === 'factory' && active(t)) income += Math.round(t.level * S.tax * 85e3 * boost * (t.work || 1));
+  }
+  let expense = 0;
+  for (const t of B()) expense += (UPKEEP[t.type] || 0) * (t.bridge ? 3 : t.tunnel ? 4 : 1);
+  expense = Math.round(expense * UPKEEP_MULT[season()]);
+  return { income, expense };
+}
+function matMonth(){
+  let n = 0;
+  for (const t of B()){
+    if (MAKER[t.type] && active(t)) n += MAKER[t.type](t);
+    if (t.type === 'factory' && active(t)) n += Math.round(FACTORY_MAKES[t.level] * (t.work || 1));
+  }
+  return n;
+}
+function monthEnd(){
+  const b = budget();
+  S.money += b.income - b.expense; S.mat += matMonth();
+  S.lastIncome = b.income; S.lastExpense = b.expense;
+  if (b.income > 0) SND.coin();
+  if (S.money < 0){
+    S.debtMonths++;
+    if (S.debtMonths >= 3){ gameOver(); return; }
+    toast(`In debt! ${3 - S.debtMonths} month${3 - S.debtMonths === 1 ? '' : 's'} to fix it`, 3500);
+  } else S.debtMonths = 0;
+}
+function gameOver(){
+  S.over = true; S.speed = 0; syncSpeed();
+  document.getElementById('over-text').textContent =
+    `Your ${ERAS[S.tier].name.toLowerCase()} of ${S.pop.toLocaleString()} people ran out of money after ${Math.floor(S.day / 30)} months. Try cheaper upkeep or more jobs!`;
+  document.getElementById('over').hidden = false;
+}
+
+// ---------- Cars & people (just for looks) ----------
+const CAR_COLORS = ['#e5383b', '#3a86ff', '#ffd23f', '#ffffff', '#3bceac', '#ff9f43', '#b794f6', '#16162a'];
+const SHIRTS = ['#e5383b', '#3a86ff', '#ffd23f', '#3bceac', '#ff6b9d', '#ff9f43', '#7b61ff', '#ffffff'];
+const SKIN = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const isRoad = t => t && t.type === 'road';
+function roadNext(from, cur){
+  const opts = neighbors4(cur).filter(isRoad);
+  const fwd = opts.filter(o => o !== from);
+  const list = fwd.length ? fwd : opts;
+  return list.length ? pick(list) : null;
+}
+function makeAgent(kind){
+  // start next to an active building so traffic looks like it comes from somewhere
+  const starts = B().filter(t => isRoad(t) && neighbors4(t).some(n => (ZONES.has(n.type) && n.level > 0) || CIVIC.has(n.type) || n.type === 'park'));
+  const roads = starts.length ? starts : B().filter(isRoad);
+  if (!roads.length) return null;
+  const a = pick(roads), b = roadNext(null, a) || a;
+  return kind === 'car'
+    ? { a, b, prev:null, t:Math.random(), speed:1.6 + Math.random() * 1.2, color:pick(CAR_COLORS), len:0.32 + Math.random() * 0.08 }
+    : { a, b, prev:null, t:Math.random(), speed:0.35 + Math.random() * 0.25, shirt:pick(SHIRTS), skin:pick(SKIN), side:Math.random() < 0.5 ? 1 : -1, phase:Math.random() * 6 };
+}
+function makeParkWalker(){
+  const parks = B().filter(t => t.type === 'park');
+  if (!parks.length) return null;
+  const pk = pick(parks);
+  return { park:pk, x:pk.x + 0.3 + Math.random() * 0.4, y:pk.y + 0.3 + Math.random() * 0.4, tx:0, ty:0, wait:0, speed:0.25, shirt:pick(SHIRTS), skin:pick(SKIN), phase:Math.random() * 6 };
+}
+function targetCounts(){
+  const roads = B().reduce((n, t) => n + (t.type === 'road'), 0);
+  const parks = B().reduce((n, t) => n + (t.type === 'park'), 0);
+  if (!roads) return { cars:0, walkers:0, parkers:0 };
+  return {
+    cars: Math.min(Math.floor(roads * 0.7), Math.floor(S.pop / 250 + S.jobs / 500), 70),
+    walkers: Math.min(roads * 2, Math.floor(S.pop / 175), 90),
+    parkers: Math.min(parks * 3, Math.floor(S.pop / 375), 30),
+  };
+}
+function stepAgent(g, dt){
+  if (!isRoad(g.a) || !isRoad(g.b)) return false;
+  g.t += g.speed * dt;
+  while (g.t >= 1){
+    g.t -= 1;
+    const nx = roadNext(g.a, g.b);
+    if (!nx) return false;
+    g.prev = g.a; g.a = g.b; g.b = nx;
+  }
+  return true;
+}
+function updateAgents(dtMs){
+  if (!S.started || S.over || S.speed === 0) return;
+  const dt = dtMs / 1000 * Math.min(S.speed, 2);
+  const want = targetCounts();
+  S.cars = S.cars.filter(c => {
+    // brake if another car is just ahead in the same lane
+    const blocked = S.cars.some(o => o !== c && ((o.a === c.a && o.b === c.b && o.t > c.t && o.t - c.t < 0.45) || (o.a === c.b && o.prev === c.a && o.t + 1 - c.t < 0.45)));
+    return blocked ? (isRoad(c.a) && isRoad(c.b)) : stepAgent(c, dt);
+  });
+  S.walkers = S.walkers.filter(w => { w.phase += dt * 10; return stepAgent(w, dt); });
+  S.parkers = (S.parkers || []).filter(p => p.park.type === 'park');
+  for (const p of S.parkers){
+    p.phase += dt * 8;
+    if (p.wait > 0){ p.wait -= dt; continue; }
+    if (!p.tx){ p.tx = p.park.x + 0.15 + Math.random() * 0.7; p.ty = p.park.y + 0.15 + Math.random() * 0.7; }
+    const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy);
+    if (d < 0.02){ p.tx = 0; p.wait = 0.5 + Math.random() * 2; }
+    else { const m = Math.min(d, p.speed * dt); p.x += dx / d * m; p.y += dy / d * m; }
+  }
+  if (S.cars.length < want.cars && Math.random() < 0.15){ const c = makeAgent('car'); if (c) S.cars.push(c); }
+  if (S.cars.length > want.cars) S.cars.pop();
+  if (S.walkers.length < want.walkers && Math.random() < 0.2){ const w = makeAgent('walker'); if (w) S.walkers.push(w); }
+  if (S.walkers.length > want.walkers) S.walkers.pop();
+  if (S.parkers.length < want.parkers && Math.random() < 0.1){ const p = makeParkWalker(); if (p) S.parkers.push(p); }
+  if (S.parkers.length > want.parkers) S.parkers.pop();
+}
+function agentPos(g, laneOffset){
+  const ax = g.a.x + 0.5, ay = g.a.y + 0.5, bx = g.b.x + 0.5, by = g.b.y + 0.5;
+  let dx = bx - ax, dy = by - ay; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+  // right-hand lane: perpendicular (-dy, dx) rotated to the right of travel
+  return { x:ax + (bx - ax) * g.t - dy * laneOffset, y:ay + (by - ay) * g.t + dx * laneOffset, ang:Math.atan2(dy, dx) };
+}
+function drawPerson(px, py, shirt, skin, phase){
+  const r = Math.max(1.2, TS * 0.055), bob = Math.sin(phase) * TS * 0.012;
+  ctx.fillStyle = 'rgba(22,22,42,.3)'; ctx.beginPath(); ctx.ellipse(px + r * 0.4, py + r * 1.3, r * 1.1, r * 0.5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = shirt; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(0.6, TS * 0.022);
+  ctx.beginPath(); ctx.ellipse(px, py + r * 0.4 + bob, r * 0.85, r * 1.05, 0, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(px, py - r * 0.9 + bob, r * 0.7, 0, 7); ctx.fill(); ctx.stroke();
+}
+function drawAgents(){
+  for (const w of S.walkers){
+    if (!isRoad(w.a) || !isRoad(w.b) || (w.t < 0.5 ? w.a : w.b).tunnel) continue;
+    const p = agentPos(w, 0.36 * w.side);
+    drawPerson(p.x * TS, p.y * TS, w.shirt, w.skin, w.phase);
+  }
+  for (const p of (S.parkers || [])) drawPerson(p.x * TS, p.y * TS, p.shirt, p.skin, p.wait > 0 ? 0 : p.phase);
+  for (const c of S.cars){
+    if (!isRoad(c.a) || !isRoad(c.b) || (c.t < 0.5 ? c.a : c.b).tunnel) continue;
+    const p = agentPos(c, 0.14);
+    const L = TS * c.len, Wd = TS * 0.19;
+    ctx.save(); ctx.translate(p.x * TS, p.y * TS); ctx.rotate(p.ang);
+    ctx.fillStyle = 'rgba(22,22,42,.3)'; rr(-L / 2 + 1.5, -Wd / 2 + 1.5, L, Wd, Wd * 0.35); ctx.fill();
+    ctx.fillStyle = c.color; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(0.8, TS * 0.035);
+    rr(-L / 2, -Wd / 2, L, Wd, Wd * 0.35); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(160,215,255,.95)'; ctx.fillRect(L * 0.08, -Wd * 0.32, L * 0.16, Wd * 0.64);
+    ctx.fillStyle = 'rgba(22,22,42,.25)'; ctx.fillRect(-L * 0.28, -Wd * 0.32, L * 0.32, Wd * 0.64);
+    ctx.fillStyle = '#fff6b0'; ctx.fillRect(L / 2 - L * 0.07, -Wd * 0.42, L * 0.06, Wd * 0.2); ctx.fillRect(L / 2 - L * 0.07, Wd * 0.22, L * 0.06, Wd * 0.2);
+    ctx.restore();
+  }
+}
+
+// ---------- Rendering ----------
+const cv = document.getElementById('game'), ctx = cv.getContext('2d'), stage = document.getElementById('stage');
+let TS = 32, DPR = 1, VW = 800, VH = 600;      // tile size (zoom), canvas pixel ratio, view size
+const cam = { x:0, y:0 };                        // top-left corner of the view, in map pixels
+const MIN_TS = 12, MAX_TS = 72;
+let hover = null;
+function defaultTS(){ return Math.max(28, Math.min(56, Math.round(Math.min(VW / 16, VH / 11)))); }
+function centerOn(tx, ty){ cam.x = tx * TS - VW / 2; cam.y = ty * TS - VH / 2; }
+function resetView(){ TS = defaultTS(); centerOn(S.start.x + 0.5, S.start.y + 0.5); }
+function townCenter(){
+  const b = B().filter(t => t.type !== 'grass' && t.type !== 'sand' && t.type !== 'water' && t.type !== 'tree' && t.type !== 'rock' || t.bridge || t.tunnel);
+  if (!b.length) return { x:S.start.x + 0.5, y:S.start.y + 0.5 };
+  return { x:b.reduce((a, t) => a + t.x, 0) / b.length + 0.5, y:b.reduce((a, t) => a + t.y, 0) / b.length + 0.5 };
+}
+function zoomTo(n, ax = VW / 2, ay = VH / 2){
+  n = Math.round(Math.max(MIN_TS, Math.min(MAX_TS, n)));
+  if (n === TS) return;
+  const wx = (cam.x + ax) / TS, wy = (cam.y + ay) / TS;     // map point under the cursor stays put
+  TS = n; cam.x = wx * TS - ax; cam.y = wy * TS - ay; refreshHover();
+}
+function zoomBy(f, ax, ay){ let n = Math.round(TS * f); if (n === TS && f !== 1) n += f > 1 ? 1 : -1; zoomTo(n, ax, ay); }
+function resize(){
+  VW = Math.max(100, stage.clientWidth); VH = Math.max(100, stage.clientHeight);
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.style.width = VW + 'px'; cv.style.height = VH + 'px';
+  cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  TS = Math.max(MIN_TS, Math.min(MAX_TS, TS));
+}
+const INK = '#16162a';
+function rr(x, y, w, h, r){ ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function box(x, y, w, h, fill, r = 3){
+  const s = Math.max(1.5, TS * 0.08);
+  ctx.fillStyle = 'rgba(22,22,42,.28)'; rr(x + s, y + s, w, h, r); ctx.fill();
+  ctx.fillStyle = fill; rr(x, y, w, h, r); ctx.fill();
+  ctx.lineWidth = Math.max(1.2, TS * 0.07); ctx.strokeStyle = INK; ctx.stroke();
+}
+
+// ---------- Seasons ----------
+// A year is 360 days: Spring (months 1-3), Summer (4-6), Autumn (7-9), Winter (10-12).
+const SEASONS = [
+  { name:'Spring', icon:'🌸', note:'Buildings grow 30% faster. Rain showers, and floods and tornadoes are more likely.' },
+  { name:'Summer', icon:'☀️', note:'Shops earn 15% more from visitors. Hot and dry: fires spread faster and lightning storms are common.' },
+  { name:'Autumn', icon:'🍂', note:'Harvest time: Sawmills make 50% more materials. Leaves turn orange and fall.' },
+  { name:'Winter', icon:'❄️', note:'Snow and frozen lakes in cooler lands. Upkeep costs 20% more for plowing and heating, buildings grow slower, and fires barely spread.' },
+];
+const seasonOf = day => Math.floor(((day % 360) + 360) % 360 / 90);
+const season = () => S ? seasonOf(S.day) : 0;
+const SNOWABLE = new Set(['meadow', 'autumn', 'swamp']);              // get snow only in winter
+const isSnowy = bio => bio === 'snow' || bio === 'tundra' || (season() === 3 && SNOWABLE.has(bio));
+const isFrozen = t => t.type === 'water' && isSnowy(t.biome);
+const GROWTH_MULT = [1.3, 1, 1, 0.7], UPKEEP_MULT = [1, 1, 1, 1.2], SHOP_MULT = [1, 1.15, 1, 1], FIRE_MULT = [0.9, 1.6, 1.1, 0.35], SAWMILL_MULT = [1, 1, 1.5, 0.75];
+// ground colour changes by season: [season][biome] = [grass a, grass b, speck]
+const SEASON_GROUND = [
+  { meadow:['#97d67a', '#9fdc82', '#ff8fb3'], autumn:['#aecd7c', '#b6d384', '#d89a4a'], tundra:['#aebfa5', '#b6c6ad', '#9fab9a'] },
+  { meadow:['#a6d16c', '#aed774', '#8fbb5a'], savanna:['#dcc770', '#e2ce7a', '#bfa857'], swamp:['#86a35f', '#8eab67', '#6b8a4d'] },
+  { meadow:['#b6c673', '#bdcd7b', '#d89a4a'], swamp:['#8a985c', '#92a064', '#b07a44'], savanna:['#d9c37a', '#dfca82', '#b99f5c'] },
+  { meadow:['#eaf0f5', '#f2f6fa', '#d5e0ec'], autumn:['#eaeff3', '#f1f5f8', '#d5dfe9'], swamp:['#e2ebe8', '#eaf1ee', '#c9d8d2'], savanna:['#cfc583', '#d6cc8b', '#b5ab68'], jungle:['#5aa851', '#62b058', '#4a9a43'] },
+];
+const WINTER_SAND = ['#e8e4d8', '#eeebe1'];
+
+// ground colours for each biome: [grass a, grass b, grass speck, sand a, sand b, water]
+const BIOME_COL = {
+  meadow: ['#9ed27a', '#a6d882', '#8cc46a', '#f1dca0', '#f5e2ab', '#5aa9e6'],
+  autumn: ['#b9c97a', '#c1d082', '#d89a4a', '#f1dca0', '#f5e2ab', '#5aa9e6'],
+  snow:   ['#eef3f8', '#f6f9fc', '#d5e0ec', '#e3e8ef', '#ebeff5', '#8fc8ea'],
+  tundra: ['#b9c4b4', '#c1cbbc', '#9fab9a', '#d9d6c8', '#e0ddd0', '#7fb6d9'],
+  desert: ['#ecc987', '#f0cf8f', '#d4a95f', '#f5dca5', '#f8e2ae', '#4fb3d9'],
+  savanna:['#d5cf78', '#dcd681', '#b9b25c', '#f1dca0', '#f5e2ab', '#5aa9e6'],
+  jungle: ['#5fae54', '#67b75b', '#4a9a43', '#eed79a', '#f2dca4', '#3fa7b5'],
+  swamp:  ['#7f9c5e', '#87a465', '#6b8a4d', '#bfb486', '#c6bb8e', '#4a8f99'],
+};
+const BIOME_INFO = {
+  meadow: ['Meadow', 'Green fields and leafy woods.'],
+  autumn: ['Autumn Woods', 'Cool, dry hills with orange and red trees.'],
+  snow:   ['Snowy Forest', 'Cold land under snow with thick pine forests. Lakes freeze over.'],
+  tundra: ['Tundra', 'Cold, dry and windswept. Almost no trees.'],
+  desert: ['Desert', 'Hot sand and cacti. Rivers here are mostly dry beds.'],
+  savanna:['Savanna', 'Warm golden grass with lone acacia trees.'],
+  jungle: ['Jungle', 'Hot and wet, with dense rainforest everywhere.'],
+  swamp:  ['Swamp', 'Soggy land full of little ponds and mossy trees.'],
+};
+function drawGround(t, X, Y){
+  const bc = BIOME_COL[t.biome] || BIOME_COL.meadow, sn = season(), sg = SEASON_GROUND[sn][t.biome];
+  if (t.type === 'water' && !t.bridge){
+    ctx.fillStyle = bc[5]; ctx.fillRect(X, Y, TS, TS);
+    if (isSnowy(t.biome)){                                  // frozen lakes: ice with a few cracks
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(X, Y, TS, TS);
+      ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = Math.max(1, TS * 0.04); ctx.beginPath();
+      ctx.moveTo(X + TS * 0.2, Y + TS * (0.3 + t.var * 0.3)); ctx.lineTo(X + TS * 0.5, Y + TS * 0.5); ctx.lineTo(X + TS * 0.8, Y + TS * (0.7 - t.var * 0.3)); ctx.stroke();
+      return;
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = Math.max(1, TS * 0.05);
+    const ph = (performance.now() / 900 + t.var * 6) % (Math.PI * 2);
+    ctx.beginPath();
+    for (let i = 0; i <= 6; i++){ const px = X + TS * 0.15 + i * TS * 0.12, py = Y + TS * (0.4 + t.var * 0.3) + Math.sin(ph + i) * TS * 0.05; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    ctx.stroke();
+    return;
+  }
+  if (t.bridge){ ctx.fillStyle = bc[5]; ctx.fillRect(X, Y, TS, TS); return; }
+  if (t.type === 'sand' || t.ground === 'sand'){
+    const wsand = sn === 3 && SNOWABLE.has(t.biome);
+    ctx.fillStyle = ((t.x + t.y) % 2) ? (wsand ? WINTER_SAND[0] : bc[3]) : (wsand ? WINTER_SAND[1] : bc[4]); ctx.fillRect(X, Y, TS, TS);
+    if (t.var > 0.6 && t.type === 'sand'){ ctx.fillStyle = '#d9c084'; ctx.fillRect(X + TS * t.var * 0.7, Y + TS * 0.3, TS * 0.08, TS * 0.08); }
+    return;
+  }
+  const g = sg || bc;
+  ctx.fillStyle = ((t.x + t.y) % 2) ? g[0] : g[1]; ctx.fillRect(X, Y, TS, TS);
+  if (sn === 0 && t.type === 'grass' && t.var > 0.55 && (t.biome === 'meadow' || t.biome === 'autumn' || t.biome === 'savanna')){   // spring flowers
+    const fc = ['#ff8fb3', '#ffd23f', '#ffffff', '#b794f6'][Math.floor(t.var * 40) % 4];
+    for (let i = 0; i < 2; i++){ ctx.fillStyle = fc; ctx.beginPath(); ctx.arc(X + TS * (0.25 + ((t.var * (i + 3) * 7) % 1) * 0.5), Y + TS * (0.3 + i * 0.35), TS * 0.05, 0, 7); ctx.fill(); }
+  } else if (t.var > 0.8 && t.type === 'grass'){ ctx.fillStyle = g[2]; ctx.fillRect(X + TS * t.var * 0.6, Y + TS * 0.6, TS * 0.08, TS * 0.12); }
+}
+function drawRoad(t, X, Y){
+  const isR = o => o && o.type === 'road';
+  const n = { e:isR(tile(t.x+1,t.y)), w:isR(tile(t.x-1,t.y)), s:isR(tile(t.x,t.y+1)), nn:isR(tile(t.x,t.y-1)) };
+  const a = TS * 0.2, b = TS * 0.6;
+  const fillRoad = () => {
+    ctx.fillRect(X + a, Y + a, b, b);
+    if (n.e) ctx.fillRect(X + a, Y + a, TS - a, b);
+    if (n.w) ctx.fillRect(X, Y + a, a + b, b);
+    if (n.s) ctx.fillRect(X + a, Y + a, b, TS - a);
+    if (n.nn) ctx.fillRect(X + a, Y, b, a + b);
+  };
+  const cx = X + TS / 2, cy = Y + TS / 2;
+  const centerLine = () => {
+    ctx.setLineDash([TS * 0.12, TS * 0.12]); ctx.beginPath();
+    if (n.e) { ctx.moveTo(cx, cy); ctx.lineTo(X + TS, cy); }
+    if (n.w) { ctx.moveTo(cx, cy); ctx.lineTo(X, cy); }
+    if (n.s) { ctx.moveTo(cx, cy); ctx.lineTo(cx, Y + TS); }
+    if (n.nn){ ctx.moveTo(cx, cy); ctx.lineTo(cx, Y); }
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+  if (t.tunnel){
+    // a mountain with the road dimly running underneath, and a stone doorway at each open end
+    drawRock(X, Y, t.var, t.biome);
+    ctx.fillStyle = 'rgba(22,22,42,.55)'; fillRoad();
+    ctx.strokeStyle = 'rgba(255,210,63,.55)'; ctx.lineWidth = Math.max(1, TS * 0.05); centerLine();
+    [[1,0,'e'],[-1,0,'w'],[0,1,'s'],[0,-1,'nn']].forEach(([dx, dy, k]) => {
+      const o = tile(t.x + dx, t.y + dy);
+      if (!n[k] || (o && o.tunnel)) return;          // only where the tunnel meets open air
+      const d = TS * 0.2, w = TS * 0.5;
+      ctx.save(); ctx.translate(cx + dx * TS * 0.4, cy + dy * TS * 0.4); ctx.rotate(Math.atan2(dy, dx));
+      ctx.fillStyle = '#a7a4bb'; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, TS * 0.06);
+      rr(-d / 2, -w / 2, d, w, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = INK; rr(-d / 2 + TS * 0.04, -w / 2 + TS * 0.06, d - TS * 0.04, w - TS * 0.12, 2); ctx.fill();
+      ctx.restore();
+    });
+    return;
+  }
+  if (t.bridge){
+    // wooden deck with planks and rails, sitting over the water
+    ctx.fillStyle = '#c9a06b'; fillRoad();
+    ctx.strokeStyle = '#8a6a3c'; ctx.lineWidth = Math.max(1, TS * 0.035);
+    ctx.beginPath();
+    if (n.e || n.w){ for (let x = X + (n.w ? 0 : a); x < X + (n.e ? TS : a + b); x += TS * 0.16){ ctx.moveTo(x, Y + a); ctx.lineTo(x, Y + a + b); } }
+    if (n.s || n.nn){ for (let y = Y + (n.nn ? 0 : a); y < Y + (n.s ? TS : a + b); y += TS * 0.16){ ctx.moveTo(X + a, y); ctx.lineTo(X + a + b, y); } }
+    ctx.stroke();
+    ctx.strokeStyle = '#5b4224'; ctx.lineWidth = Math.max(1.5, TS * 0.07); ctx.beginPath();
+    const hz = n.e || n.w, vt = n.s || n.nn, x0 = n.w ? X : X + a, x1 = n.e ? X + TS : X + a + b, y0 = n.nn ? Y : Y + a, y1 = n.s ? Y + TS : Y + a + b;
+    if (hz || !vt){ ctx.moveTo(x0, Y + a); ctx.lineTo(x1, Y + a); ctx.moveTo(x0, Y + a + b); ctx.lineTo(x1, Y + a + b); }
+    if (vt){ ctx.moveTo(X + a, y0); ctx.lineTo(X + a, y1); ctx.moveTo(X + a + b, y0); ctx.lineTo(X + a + b, y1); }
+    ctx.stroke();
+    return;
+  }
+  ctx.fillStyle = '#6b6f86'; fillRoad();
+  ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = Math.max(1, TS * 0.05); centerLine();
+}
+function drawTree(X, Y, v, s = 1, bio = 'meadow'){
+  const cx = X + TS * (0.35 + v * 0.3), cy = Y + TS * (0.4 + (v * 7 % 1) * 0.2), r = TS * 0.3 * s, lw = Math.max(1, TS * 0.06);
+  ctx.fillStyle = 'rgba(22,22,42,.25)'; ctx.beginPath(); ctx.arc(cx + r * 0.25, cy + r * 0.35, r, 0, 7); ctx.fill();
+  ctx.lineWidth = lw; ctx.strokeStyle = INK;
+  if (bio === 'desert'){                                   // cactus
+    ctx.fillStyle = v > 0.5 ? '#4f9a4a' : '#5aab52';
+    rr(cx - r * 0.3, cy - r * 1.2, r * 0.6, r * 2.1, r * 0.3); ctx.fill(); ctx.stroke();
+    rr(cx - r * 1.0, cy - r * 0.6, r * 0.42, r * 0.95, r * 0.21); ctx.fill(); ctx.stroke();
+    rr(cx + r * 0.58, cy - r * 0.9, r * 0.42, r * 0.9, r * 0.21); ctx.fill(); ctx.stroke();
+    return;
+  }
+  if (bio === 'snow' || bio === 'tundra'){                 // snowy pine
+    ctx.fillStyle = '#7a5434'; ctx.fillRect(cx - r * 0.12, cy + r * 0.5, r * 0.24, r * 0.45);
+    for (let i = 0; i < 2; i++){
+      const yT = cy - r * (1.05 - i * 0.6), yB = cy + r * (0.15 + i * 0.45), w = r * (0.6 + i * 0.3);
+      ctx.fillStyle = v > 0.5 ? '#2c7a5a' : '#338a66'; ctx.beginPath(); ctx.moveTo(cx, yT); ctx.lineTo(cx + w, yB); ctx.lineTo(cx - w, yB); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(cx, yT + lw); ctx.lineTo(cx + w * 0.4, yT + (yB - yT) * 0.4); ctx.lineTo(cx - w * 0.4, yT + (yB - yT) * 0.4); ctx.closePath(); ctx.fill();
+    }
+    return;
+  }
+  if (bio === 'savanna'){                                  // flat-topped acacia
+    ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = Math.max(1.5, TS * 0.07); ctx.beginPath(); ctx.moveTo(cx, cy + r * 0.9); ctx.lineTo(cx, cy - r * 0.1); ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.fillStyle = v > 0.5 ? '#7fa33a' : '#8cb043';
+    ctx.beginPath(); ctx.ellipse(cx, cy - r * 0.3, r * 1.1, r * 0.42, 0, 0, 7); ctx.fill(); ctx.stroke();
+    return;
+  }
+  const sn = season();
+  if (sn === 3 && (bio === 'meadow' || bio === 'autumn')){        // winter: bare branches dusted with snow
+    ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = Math.max(1.5, TS * 0.07); ctx.lineCap = 'round'; ctx.beginPath();
+    ctx.moveTo(cx, cy + r * 0.95); ctx.lineTo(cx, cy - r * 0.5);
+    ctx.moveTo(cx, cy); ctx.lineTo(cx - r * 0.6, cy - r * 0.55); ctx.moveTo(cx, cy - r * 0.2); ctx.lineTo(cx + r * 0.65, cy - r * 0.75);
+    ctx.moveTo(cx, cy - r * 0.5); ctx.lineTo(cx - r * 0.2, cy - r * 0.95); ctx.stroke(); ctx.lineCap = 'butt';
+    ctx.fillStyle = '#ffffff'; [[-0.6, -0.6], [0.65, -0.8], [-0.2, -1.0]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(cx + r * a, cy + r * b, r * 0.14, 0, 7); ctx.fill(); });
+    return;
+  }
+  const leafy = bio === 'meadow' || bio === 'swamp';
+  ctx.fillStyle = (bio === 'autumn' || (sn === 2 && bio === 'meadow')) ? ['#e07a2e', '#d4472c', '#e8b030', '#c9632a'][Math.floor(v * 4) % 4]
+               : bio === 'jungle' ? (v > 0.5 ? '#1f7a3f' : '#268c48')
+               : bio === 'swamp' ? (sn === 2 ? (v > 0.5 ? '#8a7a3e' : '#9c8a45') : (v > 0.5 ? '#55704a' : '#617d52'))
+               : sn === 1 ? (v > 0.5 ? '#25894c' : '#2d9a56')
+               : (v > 0.5 ? '#2f9e5b' : '#38b26a');
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  ctx.lineWidth = Math.max(1, TS * 0.06); ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(cx - r * 0.3, cy - r * 0.3, r * 0.3, 0, 7); ctx.fill();
+  if (sn === 0 && bio === 'meadow'){                               // spring blossoms
+    ctx.fillStyle = '#ffc2d6'; [[0.35, -0.2], [-0.15, 0.35], [0.1, -0.5], [-0.45, 0.05]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(cx + r * a, cy + r * b, r * 0.13, 0, 7); ctx.fill(); });
+  }
+  if (sn === 3 && leafy){ ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(cx, cy - r * 0.55, r * 0.75, r * 0.38, 0, Math.PI, 0); ctx.fill(); }   // snow on the treetops
+}
+// falling snow in winter, leaves in autumn, rain showers in spring (drawn only over lands where they make sense)
+function drawWeather(){
+  const sn = season(); if (sn === 1) return;
+  if (sn === 0 && hash2(Math.floor(S.day / 3), 7, S.seed) > 0.4) return;     // spring rain comes in showers, a few days at a time
+  const now = performance.now() / 1000, n = Math.round(VW * VH / 7000);
+  for (let i = 0; i < n; i++){
+    const hx = hash2(i, 1, 77), hy = hash2(i, 2, 77), sp = 0.6 + hash2(i, 3, 77) * 0.8;
+    let sx, sy;
+    if (sn === 0){ sx = (hx * VW + now * 90 * sp) % VW; sy = (hy * VH + now * 520 * sp) % VH; }
+    else if (sn === 2){ sx = (hx * VW + now * 30 * sp + Math.sin(now * 2 + i) * 20 + VW) % VW; sy = (hy * VH + now * 45 * sp) % VH; }
+    else { sx = (hx * VW + Math.sin(now + i) * 15 + VW) % VW; sy = (hy * VH + now * 60 * sp) % VH; }
+    const wx = cam.x + sx, wy = cam.y + sy, t = tile(Math.floor(wx / TS), Math.floor(wy / TS)), bio = t.biome;
+    if (sn === 0){
+      if (bio === 'desert') continue;
+      ctx.strokeStyle = 'rgba(90,140,210,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx - 3, wy + 12); ctx.stroke();
+    } else if (sn === 2){
+      if (i % 3 || !(bio === 'meadow' || bio === 'autumn' || bio === 'swamp')) continue;
+      ctx.fillStyle = ['#e07a2e', '#d4472c', '#e8b030'][i % 3 === 0 ? (i / 3) % 3 : 0];
+      ctx.save(); ctx.translate(wx, wy); ctx.rotate(now * 2 + i); ctx.beginPath(); ctx.ellipse(0, 0, 5, 2.5, 0, 0, 7); ctx.fill(); ctx.restore();
+    } else {
+      if (!isSnowy(bio)) continue;
+      ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.arc(wx, wy, 1.5 + sp * 1.5, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(150,170,200,.5)'; ctx.lineWidth = 0.8; ctx.stroke();
+    }
+  }
+}
+function drawRock(X, Y, v, bio){
+  const s = Math.max(1.2, TS * 0.07), red = bio === 'desert' || bio === 'savanna', icy = bio === 'snow' || bio === 'tundra';
+  ctx.fillStyle = 'rgba(22,22,42,.25)'; ctx.beginPath(); ctx.ellipse(X + TS * 0.55, Y + TS * 0.72, TS * 0.4, TS * 0.16, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = red ? (v > 0.5 ? '#c7744a' : '#d4835a') : icy ? (v > 0.5 ? '#c3c8d8' : '#cfd4e2') : (v > 0.5 ? '#a3a7b8' : '#b4b7c6'); ctx.strokeStyle = INK; ctx.lineWidth = s;
+  ctx.beginPath(); ctx.moveTo(X + TS * 0.1, Y + TS * 0.78); ctx.lineTo(X + TS * 0.32, Y + TS * (0.22 + v * 0.1)); ctx.lineTo(X + TS * 0.52, Y + TS * 0.4);
+  ctx.lineTo(X + TS * 0.68, Y + TS * 0.16); ctx.lineTo(X + TS * 0.92, Y + TS * 0.78); ctx.closePath(); ctx.fill(); ctx.stroke();
+  if (red){ ctx.fillStyle = 'rgba(255,230,190,.5)'; ctx.fillRect(X + TS * 0.25, Y + TS * 0.5, TS * 0.5, TS * 0.05); return; }   // desert rock has bands, no snow
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(X + TS * 0.68, Y + TS * 0.16); ctx.lineTo(X + TS * 0.6, Y + TS * 0.3); ctx.lineTo(X + TS * 0.76, Y + TS * 0.3); ctx.closePath(); ctx.fill();
+  if (icy){ ctx.beginPath(); ctx.moveTo(X + TS * 0.32, Y + TS * (0.22 + v * 0.1)); ctx.lineTo(X + TS * 0.24, Y + TS * 0.4); ctx.lineTo(X + TS * 0.4, Y + TS * 0.38); ctx.closePath(); ctx.fill(); }
+}
+function drawLot(X, Y, col){
+  ctx.save(); ctx.setLineDash([TS * 0.12, TS * 0.1]); ctx.lineWidth = Math.max(1.2, TS * 0.07);
+  ctx.strokeStyle = col; ctx.fillStyle = col + '33';
+  rr(X + TS * 0.12, Y + TS * 0.12, TS * 0.76, TS * 0.76, 3); ctx.fill(); ctx.stroke(); ctx.restore();
+}
+function drawHouse(t, X, Y){
+  if (t.level === 0) return drawLot(X, Y, '#ff6b9d');
+  const p = TS * 0.1;
+  if (t.level === 1){
+    box(X + TS * 0.2, Y + TS * 0.32, TS * 0.6, TS * 0.52, '#fff4e6');
+    ctx.fillStyle = ['#ff6b9d', '#e5383b', '#b794f6', '#ff9f43'][Math.floor(t.var * 4)]; ctx.beginPath(); ctx.moveTo(X + TS * 0.12, Y + TS * 0.38); ctx.lineTo(X + TS * 0.5, Y + TS * 0.1); ctx.lineTo(X + TS * 0.88, Y + TS * 0.38); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INK; ctx.fillRect(X + TS * 0.44, Y + TS * 0.58, TS * 0.13, TS * 0.26);
+  } else if (t.level === 2){
+    box(X + p, Y + TS * 0.18, TS * 0.8, TS * 0.68, ['#ff8fb3', '#ffa3a3', '#c9b0ff', '#ffbf80'][Math.floor(t.var * 4)]);
+    ctx.fillStyle = '#fff4e6';
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) ctx.fillRect(X + TS * (0.22 + i * 0.36), Y + TS * (0.3 + j * 0.28), TS * 0.18, TS * 0.14);
+  } else {
+    box(X + TS * 0.08, Y + TS * 0.06, TS * 0.84, TS * 0.84, '#d94f86');
+    ctx.fillStyle = '#ffe3ef';
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) ctx.fillRect(X + TS * (0.18 + i * 0.24), Y + TS * (0.16 + j * 0.24), TS * 0.13, TS * 0.12);
+  }
+}
+function drawShop(t, X, Y){
+  if (t.level === 0) return drawLot(X, Y, '#7c9bff');
+  const h = [0, 0.5, 0.66, 0.84][t.level];
+  box(X + TS * 0.1, Y + TS * (0.9 - h), TS * 0.8, TS * h, '#cfdaff');
+  // awning stripes
+  const ay = Y + TS * (0.9 - h * 0.45);
+  for (let i = 0; i < 4; i++){ ctx.fillStyle = i % 2 ? '#fff' : '#5b7cff'; ctx.fillRect(X + TS * (0.1 + i * 0.2), ay, TS * 0.2, TS * 0.12); }
+  ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, TS * 0.05); ctx.strokeRect(X + TS * 0.1, ay, TS * 0.8, TS * 0.12);
+  if (t.level >= 2){ ctx.fillStyle = '#5b7cff'; for (let i = 0; i < t.level - 1; i++) ctx.fillRect(X + TS * 0.22, Y + TS * (0.9 - h + 0.1 + i * 0.15), TS * 0.56, TS * 0.07); }
+}
+function drawFactory(t, X, Y){
+  if (t.level === 0) return drawLot(X, Y, '#f5b700');
+  box(X + TS * 0.08, Y + TS * 0.4, TS * 0.84, TS * 0.48, '#ffd23f');
+  box(X + TS * 0.56, Y + TS * (0.42 - 0.12 * t.level), TS * 0.16, TS * (0.12 * t.level + 0.02), '#9a9db3', 1);
+  ctx.fillStyle = INK;
+  for (let i = 0; i < 3; i++){ ctx.beginPath(); ctx.moveTo(X + TS * (0.12 + i * 0.14), Y + TS * 0.42); ctx.lineTo(X + TS * (0.26 + i * 0.14), Y + TS * 0.32); ctx.lineTo(X + TS * (0.26 + i * 0.14), Y + TS * 0.42); ctx.fill(); }
+  ctx.fillStyle = '#16162a99'; ctx.fillRect(X + TS * 0.2, Y + TS * 0.6, TS * 0.5, TS * 0.1);
+}
+function drawPark(X, Y, v){
+  ctx.fillStyle = '#6fd67e'; rr(X + TS * 0.06, Y + TS * 0.06, TS * 0.88, TS * 0.88, 4); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, TS * 0.06); ctx.stroke();
+  ctx.strokeStyle = '#f3e3b5'; ctx.lineWidth = TS * 0.1; ctx.beginPath(); ctx.moveTo(X + TS * 0.1, Y + TS * 0.75); ctx.quadraticCurveTo(X + TS * 0.5, Y + TS * 0.4, X + TS * 0.9, Y + TS * 0.7); ctx.stroke();
+  drawTree(X - TS * 0.05, Y - TS * 0.05, 0.2, 0.7);
+  ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(X + TS * 0.72, Y + TS * 0.3, TS * 0.07, 0, 7); ctx.fill();
+}
+function drawPower(X, Y){
+  box(X + TS * 0.08, Y + TS * 0.08, TS * 0.84, TS * 0.84, '#9be7ff', 5);
+  ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, TS * 0.05);
+  ctx.beginPath(); ctx.moveTo(X + TS * 0.56, Y + TS * 0.16); ctx.lineTo(X + TS * 0.3, Y + TS * 0.54); ctx.lineTo(X + TS * 0.48, Y + TS * 0.54); ctx.lineTo(X + TS * 0.42, Y + TS * 0.84); ctx.lineTo(X + TS * 0.7, Y + TS * 0.44); ctx.lineTo(X + TS * 0.52, Y + TS * 0.44); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+function drawQuarry(t, X, Y){
+  ctx.fillStyle = '#b89a78'; rr(X + TS * 0.05, Y + TS * 0.05, TS * 0.9, TS * 0.9, 4); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, TS * 0.06); ctx.stroke();
+  ctx.fillStyle = '#8c7257'; ctx.beginPath(); ctx.ellipse(X + TS * 0.5, Y + TS * 0.56, TS * 0.32, TS * 0.24, 0, 0, 7); ctx.fill(); ctx.stroke();   // the pit
+  ctx.fillStyle = '#6e5843'; ctx.beginPath(); ctx.ellipse(X + TS * 0.5, Y + TS * 0.6, TS * 0.18, TS * 0.12, 0, 0, 7); ctx.fill();
+  [[0.22, 0.24], [0.34, 0.18], [0.28, 0.3]].forEach(([a, b]) => box(X + TS * a, Y + TS * b, TS * 0.12, TS * 0.1, '#c3c6d4', 2));  // stone blocks
+  ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = Math.max(1.5, TS * 0.07); ctx.beginPath();                                         // little crane
+  ctx.moveTo(X + TS * 0.78, Y + TS * 0.82); ctx.lineTo(X + TS * 0.78, Y + TS * 0.2); ctx.lineTo(X + TS * 0.5, Y + TS * 0.2); ctx.stroke();
+  ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, TS * 0.03); ctx.beginPath(); ctx.moveTo(X + TS * 0.52, Y + TS * 0.2); ctx.lineTo(X + TS * 0.52, Y + TS * 0.42); ctx.stroke();
+}
+function drawLumber(X, Y){
+  box(X + TS * 0.1, Y + TS * 0.3, TS * 0.62, TS * 0.52, '#c9925a');
+  ctx.fillStyle = '#7a4f2a'; ctx.beginPath(); ctx.moveTo(X + TS * 0.04, Y + TS * 0.34); ctx.lineTo(X + TS * 0.41, Y + TS * 0.1); ctx.lineTo(X + TS * 0.78, Y + TS * 0.34); ctx.closePath(); ctx.fill(); ctx.stroke();
+  for (let i = 0; i < 3; i++){ ctx.fillStyle = '#b07a44'; ctx.beginPath(); ctx.arc(X + TS * 0.82, Y + TS * (0.5 + i * 0.14), TS * 0.07, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#e3c08d'; ctx.beginPath(); ctx.arc(X + TS * 0.82, Y + TS * (0.5 + i * 0.14), TS * 0.03, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#9aa0b4'; ctx.beginPath(); ctx.arc(X + TS * 0.41, Y + TS * 0.58, TS * 0.12, 0, 7); ctx.fill(); ctx.stroke();   // saw blade
+}
+function drawFirehouse(X, Y){
+  box(X + TS * 0.08, Y + TS * 0.2, TS * 0.84, TS * 0.66, '#e5383b');
+  ctx.fillStyle = '#fff4e6'; ctx.fillRect(X + TS * 0.2, Y + TS * 0.5, TS * 0.26, TS * 0.36); ctx.fillRect(X + TS * 0.54, Y + TS * 0.5, TS * 0.26, TS * 0.36);
+  ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, TS * 0.04); for (let i = 0; i < 3; i++){ ctx.beginPath(); ctx.moveTo(X + TS * 0.2, Y + TS * (0.6 + i * 0.09)); ctx.lineTo(X + TS * 0.46, Y + TS * (0.6 + i * 0.09)); ctx.moveTo(X + TS * 0.54, Y + TS * (0.6 + i * 0.09)); ctx.lineTo(X + TS * 0.8, Y + TS * (0.6 + i * 0.09)); ctx.stroke(); }
+  ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(X + TS * 0.5, Y + TS * 0.34, TS * 0.08, 0, 7); ctx.fill(); ctx.stroke();
+}
+function drawLibrary(X, Y){
+  box(X + TS * 0.1, Y + TS * 0.34, TS * 0.8, TS * 0.52, '#e9f5f2');
+  ctx.fillStyle = '#2a9d8f'; ctx.beginPath(); ctx.moveTo(X + TS * 0.04, Y + TS * 0.36); ctx.lineTo(X + TS * 0.5, Y + TS * 0.1); ctx.lineTo(X + TS * 0.96, Y + TS * 0.36); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#b8d8d3'; for (let i = 0; i < 4; i++) ctx.fillRect(X + TS * (0.17 + i * 0.18), Y + TS * 0.42, TS * 0.07, TS * 0.38);   // columns
+  ctx.fillStyle = '#e5383b'; ctx.fillRect(X + TS * 0.43, Y + TS * 0.2, TS * 0.06, TS * 0.1); ctx.fillStyle = '#3a86ff'; ctx.fillRect(X + TS * 0.5, Y + TS * 0.2, TS * 0.06, TS * 0.1);   // books
+}
+function drawBrick(X, Y){
+  box(X + TS * 0.08, Y + TS * 0.38, TS * 0.84, TS * 0.48, '#c8553d');
+  ctx.strokeStyle = 'rgba(255,230,210,.7)'; ctx.lineWidth = Math.max(1, TS * 0.025); ctx.beginPath();
+  for (let j = 0; j < 3; j++){ const y = Y + TS * (0.5 + j * 0.12); ctx.moveTo(X + TS * 0.1, y); ctx.lineTo(X + TS * 0.9, y); for (let i = 0; i < 4; i++){ const x = X + TS * (0.18 + i * 0.2 + (j % 2) * 0.1); ctx.moveTo(x, y - TS * 0.12); ctx.lineTo(x, y); } }
+  ctx.stroke();
+  box(X + TS * 0.2, Y + TS * 0.1, TS * 0.16, TS * 0.3, '#8d3b2a', 1); box(X + TS * 0.62, Y + TS * 0.16, TS * 0.16, TS * 0.24, '#8d3b2a', 1);   // kilns
+  ctx.fillStyle = '#ff9f43'; ctx.fillRect(X + TS * 0.24, Y + TS * 0.12, TS * 0.08, TS * 0.04);
+}
+function drawStadium(X, Y){
+  ctx.fillStyle = 'rgba(22,22,42,.28)'; ctx.beginPath(); ctx.ellipse(X + TS * 0.54, Y + TS * 0.54, TS * 0.44, TS * 0.38, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#d8dbe8'; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.2, TS * 0.07); ctx.beginPath(); ctx.ellipse(X + TS * 0.5, Y + TS * 0.5, TS * 0.44, TS * 0.38, 0, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#57cc99'; ctx.beginPath(); ctx.ellipse(X + TS * 0.5, Y + TS * 0.5, TS * 0.28, TS * 0.22, 0, 0, 7); ctx.fill(); ctx.lineWidth = Math.max(1, TS * 0.04); ctx.stroke();
+  ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(X + TS * 0.5, Y + TS * 0.3); ctx.lineTo(X + TS * 0.5, Y + TS * 0.7); ctx.stroke();
+  ctx.beginPath(); ctx.arc(X + TS * 0.5, Y + TS * 0.5, TS * 0.07, 0, 7); ctx.stroke();
+}
+function drawMine(X, Y){
+  ctx.fillStyle = '#7d7a93'; rr(X + TS * 0.05, Y + TS * 0.05, TS * 0.9, TS * 0.9, 4); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, TS * 0.06); ctx.stroke();
+  ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(X + TS * 0.25, Y + TS * 0.8); ctx.lineTo(X + TS * 0.25, Y + TS * 0.45); ctx.arc(X + TS * 0.5, Y + TS * 0.45, TS * 0.25, Math.PI, 0); ctx.lineTo(X + TS * 0.75, Y + TS * 0.8); ctx.closePath(); ctx.fill();   // mine entrance
+  ctx.strokeStyle = '#a0703c'; ctx.lineWidth = Math.max(1.5, TS * 0.07); ctx.beginPath(); ctx.moveTo(X + TS * 0.25, Y + TS * 0.8); ctx.lineTo(X + TS * 0.25, Y + TS * 0.42); ctx.lineTo(X + TS * 0.75, Y + TS * 0.42); ctx.lineTo(X + TS * 0.75, Y + TS * 0.8); ctx.stroke();
+  box(X + TS * 0.38, Y + TS * 0.62, TS * 0.24, TS * 0.14, '#ffd23f', 2);                  // ore cart
+}
+function drawWind(X, Y){
+  ctx.fillStyle = '#b7e4c7'; rr(X + TS * 0.05, Y + TS * 0.05, TS * 0.9, TS * 0.9, 3); ctx.fill();
+  const a = performance.now() / 400;
+  [[0.3, 0.55], [0.7, 0.45]].forEach(([px, py], k) => {
+    const cx = X + TS * px, cy = Y + TS * (py - 0.15);
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, TS * 0.05); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, Y + TS * (py + 0.35)); ctx.stroke();
+    ctx.strokeStyle = '#4a4e69'; ctx.lineWidth = Math.max(1.5, TS * 0.06);
+    for (let i = 0; i < 3; i++){ const b = a + k + i * 2.094; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(b) * TS * 0.2, cy + Math.sin(b) * TS * 0.2); ctx.stroke(); }
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(cx, cy, TS * 0.04, 0, 7); ctx.fill();
+  });
+}
+function drawRecycle(X, Y){
+  box(X + TS * 0.08, Y + TS * 0.2, TS * 0.84, TS * 0.66, '#52b788');
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, TS * 0.07);
+  for (let i = 0; i < 3; i++){ const b = i * 2.094 - 1.57; ctx.beginPath(); ctx.arc(X + TS * 0.5, Y + TS * 0.53, TS * 0.2, b + 0.3, b + 1.8); ctx.stroke(); }
+  ['#3a86ff', '#ffd23f', '#e5383b'].forEach((c, i) => box(X + TS * (0.14 + i * 0.12), Y + TS * 0.08, TS * 0.09, TS * 0.12, c, 1));   // bins
+}
+function drawFusion(X, Y){
+  box(X + TS * 0.08, Y + TS * 0.08, TS * 0.84, TS * 0.84, '#3d2c5e', 6);
+  const g = 0.6 + 0.4 * Math.sin(performance.now() / 300);
+  ctx.strokeStyle = '#ff70a6'; ctx.lineWidth = Math.max(1.5, TS * 0.07); ctx.beginPath(); ctx.ellipse(X + TS * 0.5, Y + TS * 0.5, TS * 0.3, TS * 0.12, 0, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(X + TS * 0.5, Y + TS * 0.5, TS * 0.12, TS * 0.3, 0, 0, 7); ctx.stroke();
+  ctx.fillStyle = `rgba(255,210,63,${g})`; ctx.beginPath(); ctx.arc(X + TS * 0.5, Y + TS * 0.5, TS * 0.1, 0, 7); ctx.fill();
+}
+function drawFoundry(X, Y){
+  box(X + TS * 0.06, Y + TS * 0.3, TS * 0.88, TS * 0.56, '#5c677d');
+  ctx.fillStyle = '#ffb703'; ctx.fillRect(X + TS * 0.14, Y + TS * 0.62, TS * 0.72, TS * 0.08);
+  box(X + TS * 0.38, Y + TS * 0.08, TS * 0.24, TS * 0.26, '#adb5bd', 8);                 // dome
+  ctx.fillStyle = '#ff70a6'; ctx.beginPath(); ctx.arc(X + TS * 0.5, Y + TS * 0.18, TS * 0.05, 0, 7); ctx.fill();
+  ctx.fillStyle = '#e9ecef'; for (let i = 0; i < 3; i++) ctx.fillRect(X + TS * (0.16 + i * 0.26), Y + TS * 0.4, TS * 0.14, TS * 0.12);
+}
+function drawSolar(X, Y){
+  ctx.fillStyle = '#d8f3dc'; rr(X + TS * 0.05, Y + TS * 0.05, TS * 0.9, TS * 0.9, 3); ctx.fill();
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++){
+    const px = X + TS * (0.1 + i * 0.42), py = Y + TS * (0.12 + j * 0.42);
+    box(px, py, TS * 0.36, TS * 0.32, '#1d4e89', 2);
+    ctx.strokeStyle = 'rgba(155,231,255,.8)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(px + TS * 0.18, py); ctx.lineTo(px + TS * 0.18, py + TS * 0.32); ctx.moveTo(px, py + TS * 0.16); ctx.lineTo(px + TS * 0.36, py + TS * 0.16); ctx.stroke();
+  }
+}
+function drawHospital(X, Y){
+  box(X + TS * 0.08, Y + TS * 0.08, TS * 0.84, TS * 0.84, '#ffffff', 4);
+  ctx.fillStyle = '#e5383b'; ctx.fillRect(X + TS * 0.42, Y + TS * 0.22, TS * 0.16, TS * 0.56); ctx.fillRect(X + TS * 0.22, Y + TS * 0.42, TS * 0.56, TS * 0.16);
+}
+function drawUniversity(X, Y){
+  box(X + TS * 0.06, Y + TS * 0.34, TS * 0.88, TS * 0.54, '#e0c3fc');
+  ctx.fillStyle = '#c77dff'; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, TS * 0.05);
+  ctx.beginPath(); ctx.moveTo(X + TS * 0.04, Y + TS * 0.36); ctx.lineTo(X + TS * 0.5, Y + TS * 0.08); ctx.lineTo(X + TS * 0.96, Y + TS * 0.36); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; for (let i = 0; i < 4; i++) ctx.fillRect(X + TS * (0.16 + i * 0.19), Y + TS * 0.44, TS * 0.08, TS * 0.38);
+}
+function drawRocket(cx, baseY, flame){
+  const w = TS * 0.34, h = TS * 0.95;
+  if (flame){
+    const f = TS * (0.3 + Math.random() * 0.25);
+    ctx.fillStyle = '#ff9f43'; ctx.beginPath(); ctx.moveTo(cx - w * 0.35, baseY); ctx.lineTo(cx, baseY + f); ctx.lineTo(cx + w * 0.35, baseY); ctx.fill();
+    ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(cx - w * 0.2, baseY); ctx.lineTo(cx, baseY + f * 0.6); ctx.lineTo(cx + w * 0.2, baseY); ctx.fill();
+  }
+  ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, TS * 0.05);
+  ctx.fillStyle = '#e5383b'; ctx.beginPath(); ctx.moveTo(cx - w * 0.5, baseY); ctx.lineTo(cx - w * 0.9, baseY + TS * 0.08); ctx.lineTo(cx - w * 0.5, baseY - h * 0.3); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx + w * 0.5, baseY); ctx.lineTo(cx + w * 0.9, baseY + TS * 0.08); ctx.lineTo(cx + w * 0.5, baseY - h * 0.3); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(cx - w * 0.5, baseY); ctx.lineTo(cx - w * 0.5, baseY - h * 0.65); ctx.quadraticCurveTo(cx, baseY - h * 1.1, cx + w * 0.5, baseY - h * 0.65); ctx.lineTo(cx + w * 0.5, baseY); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#5aa9e6'; ctx.beginPath(); ctx.arc(cx, baseY - h * 0.55, w * 0.2, 0, 7); ctx.fill(); ctx.stroke();
+}
+function drawLaunchpad(t, X, Y){
+  box(X + TS * 0.06, Y + TS * 0.06, TS * 0.88, TS * 0.88, '#adb5bd', 4);
+  ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = Math.max(1.5, TS * 0.06); ctx.beginPath(); ctx.arc(X + TS / 2, Y + TS / 2, TS * 0.3, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#e5383b'; ctx.lineWidth = Math.max(1, TS * 0.05);
+  ctx.beginPath(); ctx.moveTo(X + TS * 0.2, Y + TS * 0.85); ctx.lineTo(X + TS * 0.2, Y + TS * 0.15); ctx.stroke();
+  if (S.rocketBuilt && !S.launched) drawRocket(X + TS / 2, Y + TS * 0.82, false);
+}
+function drawSchool(X, Y){
+  box(X + TS * 0.08, Y + TS * 0.24, TS * 0.84, TS * 0.62, '#ffbe7a');
+  ctx.fillStyle = '#fff4e6'; for (let i = 0; i < 3; i++) ctx.fillRect(X + TS * (0.17 + i * 0.25), Y + TS * 0.4, TS * 0.14, TS * 0.14);
+  ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, TS * 0.05); ctx.beginPath(); ctx.moveTo(X + TS * 0.5, Y + TS * 0.24); ctx.lineTo(X + TS * 0.5, Y + TS * 0.04); ctx.stroke();
+  ctx.fillStyle = '#e5383b'; ctx.fillRect(X + TS * 0.5, Y + TS * 0.04, TS * 0.2, TS * 0.1);
+}
+function warnIcon(X, Y, kind){
+  const blink = Math.floor(performance.now() / 500) % 2;
+  if (!blink) return;
+  const r = TS * 0.17, cx = X + TS - r - 1, cy = Y + r + 1;
+  ctx.fillStyle = kind === 'power' ? '#ffd23f' : '#e5383b';
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = INK; ctx.font = `700 ${Math.round(r * 1.4)}px DM Sans, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(kind === 'power' ? '⚡' : '!', cx, cy + 1);
+}
+
+function render(){
+  ctx.clearRect(0, 0, VW, VH);
+  ctx.save(); ctx.translate(-Math.round(cam.x) + (S.shake > 0 ? Math.random() * 10 - 5 : 0), -Math.round(cam.y) + (S.shake > 0 ? Math.random() * 10 - 5 : 0));
+  // only draw the squares that are on screen
+  const vx0 = Math.floor(cam.x / TS) - 1, vx1 = Math.ceil((cam.x + VW) / TS) + 1;
+  const vy0 = Math.floor(cam.y / TS) - 1, vy1 = Math.ceil((cam.y + VH) / TS) + 1;
+  const vis = [];
+  for (let y = vy0; y <= vy1; y++) for (let x = vx0; x <= vx1; x++) vis.push(tile(x, y));
+  for (const t of vis){
+    drawGround(t, t.x * TS, t.y * TS);
+    if (t.scorch){ ctx.fillStyle = 'rgba(40,28,22,.62)'; ctx.fillRect(t.x * TS, t.y * TS, TS, TS); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(t.x * TS + TS * t.var * 0.6, t.y * TS + TS * 0.3, TS * 0.2, TS * 0.12); }
+  }
+  for (const t of vis) if (t.type === 'road') drawRoad(t, t.x * TS, t.y * TS);
+  for (const t of vis){
+    const X = t.x * TS, Y = t.y * TS;
+    switch (t.type){
+      case 'tree': drawTree(X, Y, t.var, 1, t.biome); break;
+      case 'rock': drawRock(X, Y, t.var, t.biome); break;
+      case 'house': drawHouse(t, X, Y); break;
+      case 'shop': drawShop(t, X, Y); break;
+      case 'factory': drawFactory(t, X, Y); break;
+      case 'park': drawPark(X, Y, t.var); break;
+      case 'power': drawPower(X, Y); break;
+      case 'solar': drawSolar(X, Y); break;
+      case 'quarry': drawQuarry(t, X, Y); break;
+      case 'lumber': drawLumber(X, Y); break;
+      case 'firehouse': drawFirehouse(X, Y); break;
+      case 'library': drawLibrary(X, Y); break;
+      case 'brick': drawBrick(X, Y); break;
+      case 'stadium': drawStadium(X, Y); break;
+      case 'mine': drawMine(X, Y); break;
+      case 'wind': drawWind(X, Y); break;
+      case 'recycle': drawRecycle(X, Y); break;
+      case 'fusion': drawFusion(X, Y); break;
+      case 'foundry': drawFoundry(X, Y); break;
+      case 'hospital': drawHospital(X, Y); break;
+      case 'university': drawUniversity(X, Y); break;
+      case 'launchpad': drawLaunchpad(t, X, Y); break;
+      case 'school': drawSchool(X, Y); break;
+    }
+    if (ZONES.has(t.type) || CIVIC.has(t.type) || NEEDS_SERVICE.has(t.type)){
+      if (!t.road) warnIcon(X, Y, 'road'); else if (!t.powered) warnIcon(X, Y, 'power');
+    }
+  }
+  drawAgents();
+  // rocket launch
+  if (S.launched){
+    const pad = B().find(o => o.type === 'launchpad');
+    if (pad){ const cx = pad.x * TS + TS / 2, by = pad.y * TS + TS * 0.82 - S.rocketY * TS;
+      ctx.fillStyle = 'rgba(220,220,230,.6)'; for (let i = 0; i < 6; i++){ ctx.beginPath(); ctx.arc(pad.x * TS + TS * (0.1 + Math.random() * 0.8), pad.y * TS + TS * (0.7 + Math.random() * 0.4), TS * (0.15 + Math.random() * 0.2), 0, 7); ctx.fill(); }
+      drawRocket(cx, by, true); }
+  }
+  // smoke
+  for (const p of S.smoke){
+    ctx.fillStyle = `rgba(120,120,140,${p.life * 0.5})`;
+    ctx.beginPath(); ctx.arc(p.x * TS, p.y * TS, TS * (0.12 + (1 - p.life) * 0.25), 0, 7); ctx.fill();
+  }
+  // power range preview
+  if (POWER[S.tool] || (hover && POWER[hover.type])){
+    ctx.fillStyle = 'rgba(155,231,255,.22)';
+    for (const p of B().filter(t => POWER[t.type])){ const R = POWER[p.type];
+      ctx.fillRect((p.x - R) * TS, (p.y - R) * TS, (R * 2 + 1) * TS, (R * 2 + 1) * TS); }
+    if (hover && POWER[S.tool]){ const R = POWER[S.tool];
+      ctx.strokeStyle = '#1b7fa6'; ctx.setLineDash([6, 5]); ctx.lineWidth = 2;
+      ctx.strokeRect((hover.x - R) * TS, (hover.y - R) * TS, (R * 2 + 1) * TS, (R * 2 + 1) * TS);
+      ctx.setLineDash([]);
+    }
+  }
+  drawDis(vis);
+  drawWeather();
+  // hover cursor
+  if (hover && S.started && !S.over && S.tool !== 'pan'){
+    const c = canPlace(hover, S.tool);
+    ctx.lineWidth = 3; ctx.strokeStyle = c.ok ? '#ffffff' : '#e5383b';
+    ctx.fillStyle = c.ok ? 'rgba(255,255,255,.25)' : 'rgba(229,56,59,.2)';
+    rr(hover.x * TS + 1.5, hover.y * TS + 1.5, TS - 3, TS - 3, 4); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+  drawScreenFx();
+}
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+const toolBox = $('tools');
+function buildTools(){
+  toolBox.innerHTML = '';
+  TOOLS.forEach(t => {
+    const locked = S && t.tier > S.tier;
+    const b = document.createElement('button');
+    b.className = 'tool' + (locked ? ' locked' : ''); b.dataset.tool = t.id; b.setAttribute('aria-pressed', S && S.tool === t.id ? 'true' : 'false');
+    b.title = locked ? `${t.name}: unlocks in the ${ERAS[t.tier].name} era` : `${t.name} (key ${t.key.toUpperCase()})`;
+    b.innerHTML = `<span class="sw" style="background:${t.color}">${locked ? '🔒' : ''}</span><span><span class="tn">${t.name}</span><span class="tc">${locked ? ERAS[t.tier].name : t.id === 'pan' ? 'drag to scroll' : fmtMoney(t.cost)}</span>${!locked && MAT[t.id] ? `<span class="tc tm">${MAT[t.id]} material${MAT[t.id] === 1 ? '' : 's'}</span>` : ''}</span>`;
+    b.addEventListener('click', () => { if (t.tier > S.tier){ SND.no(); toast(`${t.name} unlocks in the ${ERAS[t.tier].name} era`); return; } setTool(t.id); });
+    toolBox.appendChild(b);
+  });
+}
+function setTool(id){ S.tool = id; cv.style.cursor = id === 'pan' ? 'grab' : ''; toolBox.querySelectorAll('.tool').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === id)); }
+function syncSpeed(){ document.querySelectorAll('.sbtn[data-speed]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.speed === S.speed)); }
+document.querySelectorAll('.sbtn[data-speed]').forEach(b => b.addEventListener('click', () => { if (!S.over){ S.speed = +b.dataset.speed; syncSpeed(); } }));
+$('mute').addEventListener('click', () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; });
+$('tax').addEventListener('input', e => { S.tax = +e.target.value; $('tax-val').textContent = S.tax + '%'; refresh(); });
+
+let toastTimer = 0;
+function toast(msg, ms = 1800){ const el = $('toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.hidden = true, ms); }
+
+function setBar(id, v){
+  const el = $(id), pct = Math.abs(v) * 50;
+  el.style.left = v >= 0 ? '50%' : (50 - pct) + '%'; el.style.width = pct + '%';
+  el.style.opacity = v >= 0 ? 1 : 0.45;
+}
+function fmtMoney(n){
+  const a = Math.abs(n), sign = n < 0 ? '-$' : '$';
+  const f = (v, u) => sign + (v >= 100 ? Math.round(v) : v >= 10 ? (Math.round(v * 10) / 10) : (Math.round(v * 100) / 100)) + u;
+  if (a >= 1e9) return f(a / 1e9, 'B');
+  if (a >= 1e6) return f(a / 1e6, 'M');
+  if (a >= 1e3) return f(a / 1e3, 'k');
+  return sign + Math.round(a);
+}
+function updateUI(){
+  const m = $('s-money'); m.textContent = fmtMoney(S.money); m.classList.toggle('neg', S.money < 0);
+  $('s-pop').textContent = S.pop.toLocaleString();
+  $('s-mat').textContent = S.mat.toLocaleString();
+  const mm = matMonth();
+  $('mat-hint').innerHTML = `You have <b>${S.mat.toLocaleString()}</b>. Making <b style="color:#2a9d6f">+${mm}</b> a month from your factories and material buildings.${mm ? '' : ' Try a Quarry next to a mountain or a Sawmill by some trees!'}`;
+  $('mat-buy').textContent = `Buy 10 for ${fmtMoney(MAT_BUY * 10)}`; $('mat-sell').textContent = `Sell 10 for ${fmtMoney(MAT_SELL * 10)}`;
+  $('mat-buy').disabled = S.money < MAT_BUY * 10; $('mat-sell').disabled = S.mat < 10;
+  $('s-seed').textContent = '#' + S.seed;
+  $('s-happy').textContent = S.pop ? S.happy + '%' : '--';
+  const y = Math.floor(S.day / 360) + 1, mo = Math.floor((S.day % 360) / 30) + 1, d = (S.day % 30) + 1;
+  $('s-date').textContent = `Y${y} M${mo} D${d}`;
+  const se = SEASONS[season()]; $('s-season').textContent = `${se.icon} ${se.name}`; $('s-season-box').title = se.note;
+  $('s-rank').textContent = ERAS[S.tier].name;
+  updateMission();
+  setBar('d-r', S.demand.r); setBar('d-c', S.demand.c); setBar('d-i', S.demand.i);
+  const b = budget();
+  $('budget').innerHTML = `Next month: <b style="color:#2a9d6f">+${fmtMoney(b.income)}</b> income, <b style="color:#e5383b">-${fmtMoney(b.expense)}</b> upkeep` + `<br>${se.icon} <b>${se.name}:</b> ${se.note}`;
+  showAlert();
+  updateInfo();
+}
+function updateMission(){
+  const next = ERAS[S.tier + 1];
+  $('era-name').textContent = ERAS[S.tier].name;
+  if (next){
+    const pct = Math.min(100, S.pop / next.pop * 100);
+    $('era-bar').style.width = pct + '%';
+    let need = `${S.pop.toLocaleString()} / ${next.pop.toLocaleString()} people`;
+    if (next.needs && !B().some(t => t.type === next.needs && active(t))) need += ' + a working University';
+    $('era-next').innerHTML = `Next: <b>${next.name}</b> (${need})<br><span>Unlocks: ${next.unlock}</span>`;
+  } else {
+    $('era-bar').style.width = '100%';
+    $('era-next').innerHTML = `<b>Final era reached!</b>`;
+  }
+  // moon goal
+  const pad = B().some(t => t.type === 'launchpad' && active(t));
+  const mpct = Math.max(0, Math.min(100, S.money / ROCKET_COST * 100));
+  $('moon-bar').style.width = mpct + '%';
+  const btn = $('rocket');
+  let label, can = false;
+  if (S.launched) label = S.won ? 'You reached the Moon!' : 'Launching…';
+  else if (S.tier < 4) label = 'Reach the Space Age first';
+  else if (!pad) label = 'Build a powered Launch Pad (with road)';
+  else if (S.money < ROCKET_COST) label = `Need ${fmtMoney(ROCKET_COST - S.money)} more`;
+  else if (S.mat < ROCKET_MAT) label = `Need ${ROCKET_MAT - S.mat} more materials`;
+  else { label = `Build & launch rocket ($5B + ${ROCKET_MAT} mat)`; can = true; }
+  btn.textContent = label; btn.disabled = !can;
+  $('moon-money').textContent = `${fmtMoney(Math.max(0, S.money))} of $5B · ${Math.min(S.mat, ROCKET_MAT)} of ${ROCKET_MAT} mat`;
+}
+const NAMES = { sand:'Sand', rock:'Mountain', grass:'Grass', water:'Water', tree:'Trees', road:'Road', house:'Homes', shop:'Shops', factory:'Factory', park:'Park', power:'Gas Power Plant', school:'School', solar:'Solar Farm', quarry:'Quarry', lumber:'Sawmill', firehouse:'Fire Station', library:'Library', brick:'Brickworks', stadium:'Stadium', mine:'Mine', wind:'Wind Farm', recycle:'Recycling Center', fusion:'Fusion Plant', foundry:'Space Foundry', hospital:'Hospital', university:'University', launchpad:'Launch Pad' };
+function updateInfo(){
+  const el = $('info'), t = hover;
+  if (!t){ el.innerHTML = 'Hover over a square to see details.'; return; }
+  const bi = BIOME_INFO[t.biome] || BIOME_INFO.meadow;
+  const tname = t.type === 'tree' ? ({ desert:'Cacti', savanna:'Acacia Trees', snow:'Pine Trees', tundra:'Pine Trees', jungle:'Jungle', swamp:'Swamp Trees', autumn:'Autumn Trees' }[t.biome] || 'Trees')
+              : isFrozen(t) ? 'Frozen Lake' : NAMES[t.type];
+  let h = `<b>${t.bridge ? 'Bridge' : t.tunnel ? 'Tunnel' : tname}</b> <span style="color:var(--muted)">· ${bi[0]}</span>`;
+  const yes = (c, a, b2) => `<span class="${c ? 'good' : 'bad'}">${c ? a : b2}</span>`;
+  if (ZONES.has(t.type)){
+    h += ` <span style="color:var(--muted)">level ${t.level}/3</span>`;
+    h += `<div class="row"><span>Road</span>${yes(t.road, 'Connected', 'Needs a road!')}</div>`;
+    h += `<div class="row"><span>Power</span>${yes(t.powered, 'On', 'No power!')}</div>`;
+    if (t.out > S.day) h += `<div class="bad">Disaster damage: back in ${t.out - S.day} days</div>`;
+    if (t.type === 'house'){
+      h += `<div class="row"><span>Residents</span><span>${POP[t.level].toLocaleString()}</span></div>`;
+      h += `<div class="row"><span>Happiness</span>${yes(t.happy >= 50, t.happy + '%', t.happy + '%')}</div>`;
+      const near = within(t, 3, o => o.type === 'factory' && o.level > 0);
+      if (near) h += `<div class="bad">Smog from ${near} factor${near > 1 ? 'ies' : 'y'} nearby</div>`;
+      if (S.pop > 3000 && within(t, 5, o => o.type === 'school' && active(o)) === 0) h += `<div class="bad">Families want a school nearby</div>`;
+      if (S.pop > 15000 && within(t, 7, o => o.type === 'hospital' && active(o)) === 0) h += `<div class="bad">People want a hospital nearby</div>`;
+    } else {
+      h += `<div class="row"><span>Jobs</span><span>${JOBS[t.type][t.level].toLocaleString()}</span></div>`;
+      h += `<div class="row"><span>Workers filled</span><span>${Math.round((t.work || 1) * 100)}%</span></div>`;
+      if (t.type === 'factory') h += `<div class="row"><span>Materials</span><span>+${active(t) ? Math.round(FACTORY_MAKES[t.level] * (t.work || 1)) : 0}/mo</span></div>`;
+    }
+    if (t.level === 0 && t.road && t.powered) h += `<div style="color:var(--muted)">Waiting for demand to build…</div>`;
+  } else if (POWER[t.type]){ h += `<div>Powers everything within ${POWER[t.type]} squares. Upkeep ${fmtMoney(UPKEEP[t.type])}/mo.</div>`; }
+  else if (MAKER[t.type]){
+    const how = { quarry:'Digs stone from the mountain next to it.', lumber:'Cuts wood: 1 material for each tree within 2 squares (up to 8).', brick:'Bakes bricks. Its smoke makes homes within 3 squares less happy.', mine:'Digs deep into the mountain next to it.', recycle:'Turns trash into materials: 1 for every 400 people (up to 60).', foundry:'Makes high-tech materials.' }[t.type];
+    h += `<div>${how}</div><div>${active(t) ? `<span class="good">Making +${MAKER[t.type](t)} materials a month</span>` : '<span class="bad">Needs road and power to work</span>'}. Upkeep ${fmtMoney(UPKEEP[t.type])}/mo.</div>`;
+  }
+  else if (t.type === 'firehouse'){ h += `<div>Stops fires from starting or spreading within ${FIRE_RANGE} squares and puts out any that reach it. Upkeep ${fmtMoney(UPKEEP.firehouse)}/mo.</div>`; }
+  else if (t.type === 'library'){ h += `<div>Homes within 4 squares get happier. Upkeep ${fmtMoney(UPKEEP.library)}/mo.</div>`; }
+  else if (t.type === 'stadium'){ h += `<div>Homes within 8 squares get a lot happier. Upkeep ${fmtMoney(UPKEEP.stadium)}/mo.</div>`; }
+  else if (t.type === 'park'){ h += `<div>Makes homes within 3 squares happier. Upkeep ${fmtMoney(UPKEEP.park)}/mo.</div>`; }
+  else if (t.type === 'school'){ h += `<div>Homes within 5 squares get happier. Needed once you pass 3,000 people. Upkeep ${fmtMoney(UPKEEP.school)}/mo.</div>`; }
+  else if (t.type === 'hospital'){ h += `<div>Homes within 7 squares get happier. Needed past 15,000 people. Upkeep ${fmtMoney(UPKEEP.hospital)}/mo.</div>`; }
+  else if (t.type === 'university'){ h += `<div>Each one (up to 2) boosts shop and factory income by 25%. Needed for the Space Age. Upkeep ${fmtMoney(UPKEEP.university)}/mo.</div>`; }
+  else if (t.type === 'launchpad'){ h += `<div>Your space center. Needs road and power. Save $5B to build the Moon rocket. Upkeep ${fmtMoney(UPKEEP.launchpad)}/mo.</div>`; }
+  else if (t.type === 'road'){ h += `<div>${t.bridge ? 'Carries traffic over the water. ' : t.tunnel ? 'Carries traffic through the mountain. ' : ''}Upkeep ${fmtMoney(UPKEEP.road * (t.bridge ? 3 : t.tunnel ? 4 : 1))}/mo.</div>`; }
+  else if (t.type === 'tree'){ h += `<div>Homes like trees nearby. Building here costs ${fmtMoney(TREE_CLEAR)} extra to clear and gives ${TREE_WOOD} materials of wood.</div>`; }
+  else if (t.type === 'rock'){ h += `<div>A mountain. Use the Tunnel tool to drive through it (${fmtMoney(TUNNEL_COST)} a block).</div>`; }
+  else if (t.type === 'sand'){ h += `<div>Beach. Only homes (and roads) can go here.</div>`; }
+  if (!isBuiltType(t.type)) h += `<div style="color:var(--muted)">${bi[1]}</div>`;
+  else if (t.type === 'water'){ h += `<div>Use the Bridge tool to cross it (${fmtMoney(BRIDGE_COST)} a block).</div>`; }
+  const c = canPlace(t, S.tool);
+  if (!c.ok && c.why && t.type !== 'water' && t.type !== 'rock' && t.type !== 'sand') h += `<div style="margin-top:4px;color:var(--muted)">${TOOL[S.tool].name}: ${c.why}</div>`;
+  el.innerHTML = h;
+}
+
+// ---------- Input ----------
+let painting = false, paintTool = null, lastPainted = null;
+let panning = null, lastPtr = null;
+function tileAtXY(cx, cy){
+  const r = cv.getBoundingClientRect();
+  return tile(Math.floor((cx - r.left + cam.x) / TS), Math.floor((cy - r.top + cam.y) / TS));
+}
+// after the map scrolls or zooms under a still mouse, find the square the mouse is over now
+function refreshHover(){
+  if (!lastPtr || panning) return;
+  const t = tileAtXY(lastPtr.x, lastPtr.y);
+  if (t !== hover){ hover = t; updateInfo(); }
+}
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => {
+  lastPtr = { x:e.clientX, y:e.clientY };
+  // drag to scroll: middle mouse button, Shift + drag, or the Move map tool
+  if (e.button === 1 || (e.button === 0 && (e.shiftKey || S.tool === 'pan'))){
+    cv.setPointerCapture(e.pointerId);
+    panning = { id:e.pointerId, sx:e.clientX, sy:e.clientY, cx:cam.x, cy:cam.y };
+    cv.style.cursor = 'grabbing'; e.preventDefault(); return;
+  }
+  if (!S.started || S.over) return;
+  cv.setPointerCapture(e.pointerId);
+  painting = true; paintTool = e.button === 2 ? 'bulldoze' : S.tool;
+  const t = tileAtXY(e.clientX, e.clientY); hover = t; lastPainted = t;
+  if (t) place(t, paintTool, false);
+});
+cv.addEventListener('pointermove', e => {
+  lastPtr = { x:e.clientX, y:e.clientY };
+  if (panning && e.pointerId === panning.id){
+    cam.x = panning.cx - (e.clientX - panning.sx); cam.y = panning.cy - (e.clientY - panning.sy);
+    return;
+  }
+  const t = tileAtXY(e.clientX, e.clientY); hover = t;
+  if (painting && t && t !== lastPainted && !POWER[paintTool] && !CIVIC.has(paintTool) && !NEEDS_SERVICE.has(paintTool)){
+    lastPainted = t; place(t, paintTool, true);
+  }
+  updateInfo();
+});
+const endPaint = e => {
+  painting = false; lastPainted = null;
+  if (panning && (!e || e.pointerId === panning.id)){ panning = null; cv.style.cursor = S.tool === 'pan' ? 'grab' : ''; }
+};
+cv.addEventListener('pointerup', endPaint);
+cv.addEventListener('pointercancel', endPaint);
+cv.addEventListener('pointerleave', () => { lastPtr = null; if (!painting && !panning) { hover = null; updateInfo(); } });
+// mouse wheel / trackpad scrolls the map; hold Ctrl (or pinch) to zoom
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? VH : 1;
+  if (e.ctrlKey || e.metaKey){
+    const r = cv.getBoundingClientRect();
+    zoomBy(Math.exp(-e.deltaY * k * 0.01), e.clientX - r.left, e.clientY - r.top);
+  } else {
+    const swap = e.shiftKey && !e.deltaX;               // Shift + wheel scrolls sideways
+    cam.x += (swap ? e.deltaY : e.deltaX) * k; cam.y += (swap ? 0 : e.deltaY) * k; refreshHover();
+  }
+}, { passive:false });
+
+// keyboard: arrows or WASD scroll, Q / E zoom
+const held = new Set();
+const PAN_KEYS = { arrowleft:[-1,0], arrowright:[1,0], arrowup:[0,-1], arrowdown:[0,1], a:[-1,0], d:[1,0], w:[0,-1], s:[0,1] };
+const inField = e => e.target && e.target.matches && e.target.matches('input, select, textarea');
+window.addEventListener('keydown', e => {
+  if (!S.started || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (PAN_KEYS[k] && !inField(e)){ e.preventDefault(); held.add(k); return; }
+  if (!inField(e) && (k === 'e' || k === 'q')){ zoomBy(k === 'e' ? 1.2 : 1 / 1.2); return; }
+  const t = TOOLS.find(t => t.key === k); if (t && t.tier <= S.tier) setTool(t.id);
+  if (e.code === 'Space'){ e.preventDefault(); if (!S.over){ S.speed = S.speed ? 0 : 1; syncSpeed(); } }
+});
+window.addEventListener('keyup', e => held.delete(e.key.toLowerCase()));
+window.addEventListener('blur', () => held.clear());
+function keyPan(dtMs){
+  if (!held.size) return;
+  let dx = 0, dy = 0; held.forEach(k => { dx += PAN_KEYS[k][0]; dy += PAN_KEYS[k][1]; });
+  const sp = Math.max(520, TS * 12) * dtMs / 1000;
+  cam.x += dx * sp; cam.y += dy * sp; refreshHover();
+}
+// on-screen view buttons
+$('zin').addEventListener('click', () => zoomBy(1.25));
+$('zout').addEventListener('click', () => zoomBy(1 / 1.25));
+$('zhome').addEventListener('click', () => { const c = townCenter(); centerOn(c.x, c.y); });
+$('tax').addEventListener('pointerup', e => e.target.blur());   // so arrow keys scroll the map again
+
+function readMapForm(){ const v = parseInt($('seed').value, 10); return { seed: isNaN(v) ? null : v }; }
+function previewMap(seed){ const f = readMapForm(); newGame(seed !== undefined ? seed : f.seed); $('seed').value = mapSeed; resize(); boot(); }
+$('reroll').addEventListener('click', () => { previewMap(null); sfx(440, 0.06, 'triangle', 0.05, 1.3); });
+$('seed').addEventListener('change', () => previewMap());
+$('newmap').addEventListener('click', () => { saveGame(false); showContinue(); S.speed = 0; syncSpeed(); $('intro-title').textContent = 'New map'; $('start').textContent = 'Start this map'; $('seed').value = S.seed; $('intro').hidden = false; S.started = false; });
+$('start').addEventListener('click', () => { const f = readMapForm(); if (f.seed !== S.seed || S.day > 0 || S.pop > 0 || S.money !== 100e6) previewMap(); $('intro').hidden = true; S.started = true; S.speed = 1; syncSpeed(); sfx(660, 0.1, 'triangle', 0.06, 1.5); toast('Tip: build a road, then homes and a factory beside it, then a Solar Farm for power', 5000); });
+$('restart').addEventListener('click', () => { newGame(null); resize(); $('over').hidden = true; S.started = true; boot(); });
+
+// ---------- Moon mission ----------
+$('mat-buy').addEventListener('click', () => { if (S.money < MAT_BUY * 10){ SND.no(); toast('Not enough money'); return; } S.money -= MAT_BUY * 10; S.mat += 10; SND.coin(); updateUI(); });
+$('mat-sell').addEventListener('click', () => { if (S.mat < 10){ SND.no(); toast('Not enough materials'); return; } S.mat -= 10; S.money += MAT_SELL * 10; SND.coin(); updateUI(); });
+$('rocket').addEventListener('click', () => {
+  if (S.launched || S.tier < 4 || S.money < ROCKET_COST || S.mat < ROCKET_MAT || !B().some(t => t.type === 'launchpad' && active(t))) return;
+  S.money -= ROCKET_COST; S.mat -= ROCKET_MAT; S.rocketBuilt = true; S.launched = true; S.rocketY = 0; S.launchT = 0;
+  [196, 147, 110].forEach((f, i) => setTimeout(() => sfx(f, 0.5, 'sawtooth', 0.06, 0.6), i * 250));
+  toast('3… 2… 1… Liftoff!', 3000);
+});
+function updateLaunch(dtMs){
+  if (!S.launched || S.won) return;
+  S.launchT += dtMs;
+  const t = S.launchT / 1000;
+  S.rocketY = t < 0.6 ? 0 : 0.6 * Math.pow(t - 0.6, 2);
+  if (t > 1 && Math.random() < 0.3) sfx(60 + Math.random() * 40, 0.12, 'sawtooth', 0.025);
+  if (t > 4.5){
+    S.won = true; S.speed = 0; syncSpeed(); SND.rank();
+    const yrs = Math.floor(S.day / 360), mos = Math.floor((S.day % 360) / 30);
+    $('win-text').textContent = `Your city of ${S.pop.toLocaleString()} people paid $5 billion for a rocket and landed on the Moon after ${yrs} year${yrs === 1 ? '' : 's'} and ${mos} month${mos === 1 ? '' : 's'}. Map #${S.seed}.`;
+    $('win').hidden = false;
+  }
+}
+$('keep').addEventListener('click', () => { $('win').hidden = true; S.speed = 1; syncSpeed(); });
+$('win-new').addEventListener('click', () => { $('win').hidden = true; $('newmap').click(); });
+
+// ---------- Disasters ----------
+const DNAME = { flood:'Flood', storm:'Lightning storm', quake:'Earthquake', meteor:'Meteor shower', tornado:'Tornado' };
+const WARN = { flood:3, storm:2, quake:4, meteor:3, tornado:2 };
+const GAP = { rare:1260, normal:660, wild:330 };           // average days between random disasters (3x the old gaps, so 1/3 as common)
+const NORMAL_DAY_CHANCE = (1 - Math.pow(0.8, 1 / 360)) / 3;   // Normal: 1/3 of the old 20%-a-year rate (about 7% a year), rolled daily
+const BURN = new Set(['tree','house','shop','factory','school','hospital','university','solar','power','lumber','library','stadium','recycle','wind','brick']);
+const R = Math.random, ri = (a, b) => a + Math.floor(R() * (b - a + 1));
+const onSand = t => t.type === 'sand' || t.ground === 'sand';
+function nearTown(r){ const b = B(); if (!b.length) return null; const o = pick(b); return tile(o.x + ri(-r, r), o.y + ri(-r, r)); }
+function landNear(r){ for (let i = 0; i < 30; i++){ const t = nearTown(r); if (t && t.type !== 'water' && t.type !== 'rock') return t; } return null; }
+function siren(){ for (let i = 0; i < 6; i++) setTimeout(() => sfx(i % 2 ? 620 : 880, 0.22, 'sawtooth', 0.05), i * 240); }
+
+function wreck(t, scorch = true){                          // destroy whatever is on a square
+  if (t.type === 'water' || t.type === 'rock') return;
+  if (isBuiltType(t.type)) S.dmg += (t.bridge ? BRIDGE_COST : t.tunnel ? TUNNEL_COST : TOOL[t.type].cost) * (ZONES.has(t.type) ? Math.max(1, t.level) : 1);
+  t.type = t.bridge ? 'water' : t.tunnel ? 'rock' : onSand(t) ? 'sand' : 'grass';
+  t.bridge = t.tunnel = false; t.level = 0; t.fire = 0; t.out = 0; t.scorch = scorch && t.type !== 'water' && t.type !== 'rock'; S.fires.delete(t); noteChange(t);
+}
+function fireSafe(t){ return B().some(f => f.type === 'firehouse' && active(f) && Math.max(Math.abs(f.x - t.x), Math.abs(f.y - t.y)) <= FIRE_RANGE); }
+function ignite(t){ if (BURN.has(t.type) && !t.fire && !fireSafe(t)){ t.fire = t.type === 'tree' ? 3 : 5; S.fires.add(t); } }
+function stepFires(){
+  for (const t of [...S.fires]){
+    if (!BURN.has(t.type) || fireSafe(t)){ S.fires.delete(t); t.fire = 0; continue; }      // fire stations put out fires near them
+    for (const n of neighbors4(t)) if (!n.fire && BURN.has(n.type) && (t.type === 'tree' || n.type === 'tree') && R() < (n.type === 'tree' ? 0.4 : 0.3) * FIRE_MULT[season()]) ignite(n);   // roads, parks and water stop fire
+    if (--t.fire <= 0) wreck(t);
+  }
+}
+function startFire(){
+  for (let i = 0; i < 60; i++){ const t = nearTown(9); if (t && t.type === 'tree'){ ignite(t); siren(); toast('Wildfire! It spreads through trees. Roads and parks stop it.', 3500); return; } }
+  toast('No forest near your town to burn');
+}
+function strike(){                                         // one lightning bolt
+  const fac = B().filter(t => t.type === 'factory' && t.level > 0 && !(t.out > S.day));
+  let t;
+  if (fac.length && R() < 0.5){ t = pick(fac); t.out = S.day + 25; toast('Lightning hit a factory! It is offline for 25 days', 3000); }
+  else { for (let i = 0; i < 40 && !(t && t.type === 'tree'); i++) t = nearTown(10); if (!t || t.type !== 'tree') return; ignite(t); }
+  S.fx.push({ k:'bolt', x:t.x, y:t.y, t:0, j:Array.from({ length:7 }, R) }); S.flash = 1; sfx(90, 0.4, 'sawtooth', 0.06, 0.5);
+}
+function impact(f){                                        // r = 0 small, 1 big (3x3), 2 giant (5x5)
+  const r = f.r;
+  for (let dy = -r - 1; dy <= r + 1; dy++) for (let dx = -r - 1; dx <= r + 1; dx++){
+    const t = tile(f.x + dx, f.y + dy), edge = Math.max(Math.abs(dx), Math.abs(dy)) > r;
+    if (!edge) wreck(t);
+    else { if (r > 0 && ZONES.has(t.type) && t.level > 0) t.level--; if (R() < 0.5) ignite(t); }
+  }
+  S.shake = 300 + r * 400; S.flash = 0.4 + r * 0.25; sfx(60, 0.5, 'sawtooth', 0.08, 0.4); refresh();
+}
+function planQuake(c){
+  const o = pick(B()), a = R() * Math.PI, dx = Math.cos(a), dy = Math.sin(a); let off = 0;
+  c.fault = []; c.band = []; c.zone = new Set();
+  for (let s = -11; s <= 11; s++){
+    if (R() < 0.3) off = clamp(off + ri(-1, 1), -2, 2);
+    const x = o.x + dx * s - dy * off, y = o.y + dy * s + dx * off;
+    c.fault.push(tile(Math.round(x), Math.round(y)));
+    if (R() < 0.25){ c.band.push(tile(Math.round(x - dy * 3), Math.round(y + dx * 3))); if (R() < 0.4) c.band.push(tile(Math.round(x - dy * 4), Math.round(y + dx * 4))); }   // only a few small ridges
+    for (let k = -7; k <= 7; k++) c.zone.add(tile(Math.round(x - dy * k), Math.round(y + dx * k)));   // shaking zone where mountains can crumble
+  }
+}
+function planTornado(c){
+  const ct = townCenter(), a = R() * Math.PI * 2; c.dx = Math.cos(a); c.dy = Math.sin(a);
+  c.p0 = { x:ct.x - c.dx * 21, y:ct.y - c.dy * 21 }; c.p1 = { x:ct.x + c.dx * 21, y:ct.y + c.dy * 21 }; c.x = c.p0.x; c.y = c.p0.y;
+}
+function startDis(type, manual){
+  if (S.cur){ if (manual) toast('A disaster is already under way'); return false; }
+  const b = B();
+  if (type === 'flood' && !b.some(t => onSand(t) || t.bridge)){ if (manual) toast('Nothing is built on sand or over water, so a flood would hit nothing'); return false; }
+  if (!b.length){ if (manual) toast('Build something first'); return false; }
+  const c = S.cur = { type, phase:'warn', left:WARN[type] };
+  if (type === 'quake') planQuake(c);
+  if (type === 'tornado') planTornado(c);
+  if (manual && $('dskip').checked) beginDis(c); else siren();
+  showAlert(); return true;
+}
+function beginDis(c){
+  c.phase = 'active'; sfx(70, 0.6, 'sawtooth', 0.07, 0.5);
+  if (c.type === 'flood'){
+    c.left = 9; c.tiles = []; const seen = new Set();
+    for (const b of B()) for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++){
+      const t = tile(b.x + dx, b.y + dy); if (seen.has(t)) continue; seen.add(t);
+      if (onSand(t) || t.type === 'water' || t.bridge) c.tiles.push(t);
+    }
+    for (const t of c.tiles){ t.flood = true; if (isBuiltType(t.type)) wreck(t, false); }
+  } else if (c.type === 'storm') c.left = 6;
+  else if (c.type === 'meteor'){
+    c.left = 6; c.q = [1, 0, 0, 0, 0, 0, 0]; if (S.freq === 'wild' && R() < 0.6) c.q.push(2);
+    c.q.sort(() => R() - 0.5);
+  } else if (c.type === 'tornado') c.left = 14;
+  else if (c.type === 'quake'){
+    c.left = 1; S.shake = 1200; S.flash = 0.3;
+    let fell = 0;                                            // the shaking knocks down mountains near the fault (tunnels collapse with them)
+    for (const t of c.zone){
+      const isRock = t.type === 'rock', isTunnel = t.type === 'road' && t.tunnel;
+      if (!(isRock || isTunnel) || R() > 0.7) continue;
+      if (isTunnel) S.dmg += TUNNEL_COST;
+      t.type = 'grass'; t.tunnel = false; t.ground = null; t.level = 0; t.scorch = false; noteChange(t); fell++;
+    }
+    if (fell) toast(`The earthquake crumbled ${fell} block${fell === 1 ? '' : 's'} of mountain!`, 3500);
+    for (const t of c.band){ if (t.type === 'water' || t.type === 'rock') continue; wreck(t, false); t.type = 'rock'; t.ground = null; noteChange(t); }
+    const lakes = [pick(c.fault)];
+    const toWater = t => { if (t.type === 'water' || t.type === 'rock') return; wreck(t, false); t.type = 'water'; t.ground = null; noteChange(t); };
+    for (const t of c.fault) toWater(t);
+    for (const l of lakes){ const r = ri(1, 2); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r + 1) toWater(tile(l.x + dx, l.y + dy)); }
+    refresh();
+  }
+}
+function twist(c){
+  for (let s = 0; s < 3; s++){
+    c.x += c.dx; c.y += c.dy;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++){
+      const t = tile(Math.round(c.x) + dx, Math.round(c.y) + dy);
+      if (t.type === 'road'){ if (R() < 0.3) wreck(t, false); }
+      else if (ZONES.has(t.type)){ if (t.level > 0) t.level = Math.max(0, t.level - ri(1, 2)); else if (R() < 0.4) wreck(t, false); }
+      else if (t.type === 'tree'){ if (R() < 0.4){ t.type = 'grass'; noteChange(t); } }
+      else if (isBuiltType(t.type) && R() < 0.35) wreck(t, false);
+    }
+  }
+  refresh();
+}
+function endDis(c){
+  if (c.tiles) for (const t of c.tiles) t.flood = false;
+  S.cur = null; S.nextDis = S.day + Math.round((GAP[S.freq] || 420) * (0.6 + R() * 0.8));
+}
+function dayDisasters(){
+  const live = S.freq !== 'off' && S.day >= 360;
+  stepFires();
+  if (live) for (const t of B()) if (t.type === 'factory' && t.level > 0 && R() < 0.000142 / 3 * FIRE_MULT[season()]){       // about 1.7% a year each
+    const tr = []; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++){ const o = tile(t.x + x, t.y + y); if (o.type === 'tree') tr.push(o); }
+    if (tr.length){ ignite(pick(tr)); toast('A factory sparked a fire in the trees nearby!', 3500); }
+  }
+  const c = S.cur;
+  if (c){
+    if (c.phase === 'warn'){ if (--c.left <= 0) beginDis(c); }
+    else {
+      if (c.type === 'storm'){ const n = ri(1, 3); for (let i = 0; i < n; i++) strike(); }
+      else if (c.type === 'meteor'){ const n = Math.ceil(c.q.length / Math.max(1, c.left)); for (let i = 0; i < n; i++){ const sz = c.q.pop(), t = landNear(10); if (t) S.fx.push({ k:'met', x:t.x, y:t.y, r:sz, t:0 }); } }
+      else if (c.type === 'tornado') twist(c);
+      if (--c.left <= 0) endDis(c);
+    }
+  } else if (live && (S.freq === 'normal' ? R() < NORMAL_DAY_CHANCE : S.day >= S.nextDis)){
+    const b = B();
+    if (b.length < 6) S.nextDis = S.day + 30;
+    else {
+      // the season changes which disasters are likely
+      const sn = season(), sand = b.some(onSand);
+      const o = [['storm', 'tornado', 'tornado', 'quake', 'meteor'], ['storm', 'storm', 'storm', 'quake', 'meteor', 'tornado', 'wildfire'], ['storm', 'quake', 'meteor', 'tornado'], ['quake', 'meteor', 'storm']][sn];
+      if (sand) o.push(...(sn === 0 ? ['flood', 'flood'] : sn === 3 ? [] : ['flood']));
+      const k = pick(o);
+      if (k === 'wildfire'){ startFire(); S.nextDis = S.day + Math.round((GAP[S.freq] || 420) * (0.6 + R() * 0.8)); }
+      else startDis(k, false);
+    }
+  }
+  if (!S.cur && !S.fires.size && S.dmg > S.paid){                      // relief money covers part of the damage
+    const d = S.dmg - S.paid, r = Math.round(d * 0.4); S.paid = S.dmg; S.money += r; SND.coin();
+    toast(`Disaster damage ${fmtMoney(d)}. Relief fund paid ${fmtMoney(r)} (40%)`, 5000);
+  }
+}
+function showAlert(){
+  const el = $('alert'), c = S.cur;
+  $('dhint').textContent = S.day < 360 ? 'Grace period: random disasters start in Year 2. You can still trigger them below.' : S.freq === 'off' ? 'Random disasters are off.' : 'A siren warns you before each disaster. Relief pays 40% of the damage.';
+  if (!c){ el.hidden = true; return; }
+  el.hidden = false;
+  el.textContent = c.phase === 'warn' ? `⚠ ${DNAME[c.type]} warning: strikes in ${c.left} day${c.left === 1 ? '' : 's'}` + (c.type === 'quake' ? ' (see the red fault line)' : '') : `${DNAME[c.type]} in progress`;
+}
+function fxUpdate(dt){
+  S.shake = Math.max(0, S.shake - dt); S.flash = Math.max(0, S.flash - dt / 250);
+  for (const f of S.fx){ f.t += dt; if (f.k === 'met' && f.t >= 800 && !f.hit){ f.hit = 1; impact(f); } }
+  S.fx = S.fx.filter(f => f.t < (f.k === 'bolt' ? 300 : 1200));
+}
+function drawDis(vis){
+  const c = S.cur, now = performance.now();
+  for (const t of vis) if (t.flood){
+    const X = t.x * TS, Y = t.y * TS;
+    ctx.fillStyle = 'rgba(70,150,230,.6)'; ctx.fillRect(X, Y, TS, TS);
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let i = 0; i <= 5; i++){ const px = X + TS * i / 5, py = Y + TS * 0.5 + Math.sin(now / 300 + i + t.x) * TS * 0.08; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    ctx.stroke();
+  }
+  for (const t of S.fires){
+    const X = t.x * TS, Y = t.y * TS;
+    if (X < cam.x - TS || X > cam.x + VW || Y < cam.y - TS || Y > cam.y + VH) continue;
+    for (let i = 0; i < 3; i++){
+      const fx = X + TS * (0.2 + i * 0.3), h = TS * (0.35 + 0.2 * Math.abs(Math.sin(now / 120 + i * 2 + t.x)));
+      ctx.fillStyle = i === 1 ? '#ffd23f' : '#ff6a1a';
+      ctx.beginPath(); ctx.moveTo(fx - TS * 0.12, Y + TS * 0.9); ctx.lineTo(fx, Y + TS * 0.9 - h); ctx.lineTo(fx + TS * 0.12, Y + TS * 0.9); ctx.fill();
+    }
+  }
+  if (c && c.type === 'quake' && c.phase === 'warn' && Math.floor(now / 400) % 2){
+    ctx.fillStyle = 'rgba(229,56,59,.55)'; for (const t of c.fault) ctx.fillRect(t.x * TS, t.y * TS, TS, TS);
+  }
+  if (c && c.type === 'tornado'){
+    if (c.phase === 'warn'){ ctx.strokeStyle = '#e5383b'; ctx.setLineDash([8, 6]); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(c.p0.x * TS, c.p0.y * TS); ctx.lineTo(c.p1.x * TS, c.p1.y * TS); ctx.stroke(); ctx.setLineDash([]); }
+    else {
+      const f = S.acc / DAY_MS * 3, x = (c.x + c.dx * f) * TS, y = (c.y + c.dy * f) * TS;
+      for (let i = 0; i < 6; i++){
+        ctx.fillStyle = 'rgba(95,100,120,' + (0.92 - i * 0.06) + ')'; ctx.beginPath();
+        ctx.ellipse(x + Math.sin(now / 150 + i) * TS * 0.12, y - TS * 1.2 + i * TS * 0.25, TS * (0.2 + i * 0.16), TS * 0.12, 0, 0, 7); ctx.fill();
+      }
+    }
+  }
+  for (const f of S.fx){
+    if (f.k === 'bolt'){
+      const px = f.x * TS + TS * 1.5, py = f.y * TS - TS * 6, x1 = f.x * TS + TS / 2, y1 = f.y * TS + TS / 2;
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(px, py);
+      for (let i = 1; i <= 6; i++) ctx.lineTo(px + (x1 - px) * i / 6 + (i < 6 ? (f.j[i] - 0.5) * TS : 0), py + (y1 - py) * i / 6);
+      ctx.stroke();
+    } else if (f.k === 'met'){
+      const p = Math.min(1, f.t / 800), x = (f.x + 0.5 + (1 - p) * 5) * TS, y = (f.y + 0.5 - (1 - p) * 9) * TS;
+      if (f.t < 800){
+        ctx.strokeStyle = 'rgba(255,120,0,.6)'; ctx.lineWidth = TS * 0.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + TS * 1.5, y - TS * 2.7); ctx.stroke();
+        ctx.fillStyle = '#ff9f1c'; ctx.beginPath(); ctx.arc(x, y, TS * (0.15 + f.r * 0.12), 0, 7); ctx.fill();
+      } else { ctx.fillStyle = 'rgba(255,220,120,' + Math.max(0, 1 - (f.t - 800) / 400) + ')'; ctx.beginPath(); ctx.arc(f.x * TS + TS / 2, f.y * TS + TS / 2, TS * (1 + f.r * 1.4), 0, 7); ctx.fill(); }
+    }
+  }
+}
+function drawScreenFx(){
+  const c = S.cur;
+  if (c && c.type === 'storm' && c.phase === 'active'){ ctx.fillStyle = 'rgba(10,15,40,.35)'; ctx.fillRect(0, 0, VW, VH); }
+  if (S.flash > 0){ ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.7, S.flash) + ')'; ctx.fillRect(0, 0, VW, VH); }
+}
+$('dfreq').addEventListener('change', e => { S.freq = e.target.value; S.nextDis = Math.max(S.day, 360) + Math.round((GAP[S.freq] || 420) * (0.6 + R() * 0.8)); e.target.blur(); });
+document.querySelectorAll('[data-dis]').forEach(b => b.addEventListener('click', () => {
+  if (!S.started || S.over) return;
+  b.dataset.dis === 'fire' ? startFire() : startDis(b.dataset.dis, true);
+}));
+
+// Debug panel (password protected)
+function unlockDebug(){
+  if ($('dpass').value === '1123'){ $('dlock').hidden = true; $('dtools').hidden = false; toast('Debug unlocked'); }
+  else { $('dmsg').textContent = 'Wrong password.'; $('dpass').value = ''; SND.no(); }
+}
+$('dunlock').addEventListener('click', unlockDebug);
+$('dpass').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') unlockDebug(); });
+document.querySelectorAll('[data-met]').forEach(b => b.addEventListener('click', () => {
+  if (!S.started || S.over) return;
+  const t = landNear(10); if (!t) return toast('Build something first');
+  S.fx.push({ k:'met', x:t.x, y:t.y, r:+b.dataset.met, t:0 }); siren();
+}));
+document.querySelectorAll('[data-dbg]').forEach(b => b.addEventListener('click', () => {
+  if (!S.started || S.over) return;
+  const k = b.dataset.dbg;
+  if (k === 'out'){ for (const t of S.fires) t.fire = 0; S.fires.clear(); toast('Fires put out'); }
+  if (k === 'year'){ S.day = Math.max(S.day, 360); S.nextDis = S.day + 30; toast('Skipped to Year 2'); }
+  if (k === 'cash'){ S.money += 1e9; toast('+$1B'); }
+  if (k === 'mat'){ S.mat += 500; toast('+500 materials'); }
+}));
+
+// ---------- Loop ----------
+function update(dtMs){
+  if (S.started && !S.over && S.speed > 0){
+    S.acc += dtMs * S.speed;
+    while (S.acc >= DAY_MS){ S.acc -= DAY_MS; stepDay(); if (S.over) break; }
+  }
+  updateAgents(dtMs);
+  updateLaunch(dtMs);
+  fxUpdate(dtMs);
+  for (const p of S.smoke){ p.y -= 0.0009 * dtMs; p.x += p.dx; p.life -= 0.0006 * dtMs; }
+  S.smoke = S.smoke.filter(p => p.life > 0);
+}
+let last = performance.now(), uiTick = 0, pruneTick = 0;
+function frame(now){
+  const dt = Math.min(100, now - last); last = now;
+  update(dt); keyPan(dt); render();
+  if ((pruneTick += dt) > 2000){ pruneTick = 0; pruneChunks(); }
+  if ((uiTick += dt) > 150){ uiTick = 0; updateUI(); }
+  requestAnimationFrame(frame);
+}
+function boot(){ $('dfreq').value = S.freq; showAlert(); buildTools(); refresh(); resetView(); setTool(S.tool); syncSpeed(); $('tax').value = S.tax; $('tax-val').textContent = S.tax + '%'; updateUI(); }
+
+// ---------- Saving ----------
+// The land itself comes from the map seed, so a save only needs the settings plus every square that changed.
+const SAVE_KEY = 'tinytown-save-v1', SAVE_VER = 1;
+const TF = ['type', 'level', 'happy', 'age', 'work', 'ground', 'bridge', 'tunnel', 'scorch', 'fire', 'out', 'flood'];
+const xy = t => [t.x, t.y];
+function makeSave(){
+  const tiles = [];
+  for (const ch of S.chunks.values()) if (ch.mod) for (const t of ch.tiles) if (t.ch) tiles.push([t.x, t.y, ...TF.map(k => t[k] == null ? 0 : (t[k] === true ? 1 : t[k] === false ? 0 : t[k]))]);
+  let cur = null;
+  if (S.cur){
+    const c = S.cur; cur = { ...c };
+    ['fault', 'band', 'tiles'].forEach(k => { if (c[k]) cur[k] = c[k].map(xy); });
+    if (c.zone) cur.zone = [...c.zone].map(xy);
+  }
+  const keep = ['seed', 'money', 'mat', 'day', 'tier', 'launched', 'won', 'rocketBuilt', 'rocketY', 'launchT', 'tax', 'tool', 'freq', 'nextDis', 'debtMonths', 'dmg', 'paid', 'demand', 'lastIncome', 'lastExpense', 'over'];
+  const st = {}; keep.forEach(k => { if (S[k] !== undefined) st[k] = S[k]; });
+  return { v:SAVE_VER, game:'tinytown', savedAt:Date.now(), st, cur, tiles, view:{ x:(cam.x + VW / 2) / TS, y:(cam.y + VH / 2) / TS, ts:TS }, pop:S.pop };
+}
+function applySave(d){
+  if (!d || d.game !== 'tinytown' || !d.st) throw new Error('Not a Tiny Town save');
+  newGame(d.st.seed);
+  Object.assign(S, d.st);
+  for (const r of d.tiles){
+    const t = tile(r[0], r[1]);
+    TF.forEach((k, i) => { const v = r[i + 2]; t[k] = (k === 'bridge' || k === 'tunnel' || k === 'scorch' || k === 'flood') ? !!v : (k === 'ground' ? (v || null) : v); });
+    t.ch = 1; noteChange(t);
+    if (t.fire > 0) S.fires.add(t);
+  }
+  if (d.cur){
+    const c = { ...d.cur }, T = a => a.map(([x, y]) => tile(x, y));
+    ['fault', 'band', 'tiles'].forEach(k => { if (c[k]) c[k] = T(c[k]); });
+    if (c.zone) c.zone = new Set(T(c.zone));
+    S.cur = c;
+  }
+  S.paid = Math.max(S.paid || 0, 0);
+  resize(); boot();
+  if (d.view){ TS = Math.max(MIN_TS, Math.min(MAX_TS, d.view.ts || TS)); centerOn(d.view.x, d.view.y); }
+  refresh(); updateUI();
+}
+function saveInfo(d){
+  const y = Math.floor(d.st.day / 360) + 1, mo = Math.floor((d.st.day % 360) / 30) + 1;
+  const when = new Date(d.savedAt).toLocaleString([], { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
+  return `Map #${d.st.seed} · Year ${y} Month ${mo} · ${ERAS[d.st.tier] ? ERAS[d.st.tier].name : ''} · ${(d.pop || 0).toLocaleString()} people · ${fmtMoney(d.st.money)} · saved ${when}`;
+}
+let storageOK = true;
+function readSave(){ try { const raw = localStorage.getItem(SAVE_KEY); return raw ? JSON.parse(raw) : null; } catch (e){ return null; } }
+function saveGame(manual){
+  if (!S || !S.started || S.over) { if (manual) toast(S && S.over ? 'Can’t save a finished game' : 'Start a game first'); return false; }
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(makeSave())); storageOK = true;
+    $('save-hint').textContent = `Saved Year ${Math.floor(S.day / 360) + 1}, Month ${Math.floor((S.day % 360) / 30) + 1}. It also saves every month and when you close the page.`;
+    if (manual){ toast('Game saved'); SND.coin(); }
+    return true;
+  } catch (e){
+    storageOK = false;
+    $('save-hint').textContent = 'This browser won’t let the game save here. Use “Download save file” instead.';
+    if (manual) toast('Couldn’t save in this browser. Use Download save file', 3500);
+    return false;
+  }
+}
+function downloadSave(){
+  if (!S || !S.started){ toast('Start a game first'); return; }
+  const blob = new Blob([JSON.stringify(makeSave())], { type:'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `tiny-town-${S.seed}-Y${Math.floor(S.day / 360) + 1}M${Math.floor((S.day % 360) / 30) + 1}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('Save file downloaded');
+}
+function startLoaded(d){
+  applySave(d);
+  $('intro').hidden = true; $('over').hidden = true; S.started = true; S.speed = 1; syncSpeed();
+  saveGame(false); toast('Welcome back, mayor! Your town is just how you left it', 3500);
+}
+function showContinue(){
+  const d = readSave(); $('continue-box').hidden = !d;
+  if (d) $('continue-info').textContent = saveInfo(d);
+}
+$('savebtn').addEventListener('click', () => saveGame(true));
+$('save-now').addEventListener('click', () => saveGame(true));
+$('save-dl').addEventListener('click', downloadSave);
+$('save-open').addEventListener('click', () => $('save-file').click());
+$('loadfile-intro').addEventListener('click', () => $('save-file').click());
+$('save-file').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(txt => { try { startLoaded(JSON.parse(txt)); } catch (err){ toast('That file isn’t a Tiny Town save', 3000); } });
+  e.target.value = '';
+});
+$('continue').addEventListener('click', () => { const d = readSave(); if (!d) return; try { startLoaded(d); } catch (err){ toast('That save couldn’t be loaded', 3000); } });
+$('delsave').addEventListener('click', () => { if (!confirm('Delete your saved game? This can’t be undone.')) return; try { localStorage.removeItem(SAVE_KEY); } catch (e){} showContinue(); toast('Save deleted'); });
+window.addEventListener('pagehide', () => saveGame(false));
+window.addEventListener('beforeunload', () => saveGame(false));
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(false); });
+
+// Testing hooks
+window.advanceTime = ms => { const steps = Math.max(1, Math.round(ms / 16.67)); for (let i = 0; i < steps; i++) update(16.67); render(); updateUI(); };
+window.render_game_to_text = () => {
+  const count = {}; B().forEach(t => { const k = t.type + (ZONES.has(t.type) ? 'L' + t.level : ''); count[k] = (count[k] || 0) + 1; });
+  return JSON.stringify({ note:'endless world, x grows right and y grows down', seed:S.seed, chunks:S.chunks.size, started:S.started, over:S.over, day:S.day, speed:S.speed, money:S.money, pop:S.pop, jobs:S.jobs, happy:S.happy, era:ERAS[S.tier].name, tier:S.tier, launched:S.launched, won:S.won, demand:S.demand, cars:S.cars.length, walkers:S.walkers.length, parkers:(S.parkers||[]).length, tool:S.tool, counts:count });
+};
+window.__tt = { startDis, startFire, strike, impact, wreck, get S(){ return S; }, place:(x, y, id) => place(tile(x, y), id, true), tile, B, chunks:() => S.chunks.size, pruneChunks, canPlace:(x, y, id) => canPlace(tile(x, y), id), cam, get TS(){ return TS; }, get VW(){ return VW; }, get VH(){ return VH; }, zoomBy, zoomTo, centerOn, tileAtXY, render };
+
+newGame(null); $('seed').value = mapSeed; resize(); boot(); showContinue();
+window.addEventListener('resize', resize);
+new ResizeObserver(resize).observe(stage);
+requestAnimationFrame(frame);
+})();
+
+</script>
+</body>
+</html>

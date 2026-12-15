@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<!--
+  AI HANDOFF NOTES — MISC SITES (misc.html)
+  Project: A three-page static website. This page is Misc Sites; the companion pages are index.html (Game Hub Links) and natives.html (Game Hub Natives).
+
+  OWNER / WORKFLOW
+  - The site is maintained with the user. Make requested changes to the supplied current files, then return the updated downloadable file(s).
+  - Preserve the existing visual design, layout, navigation, and working behavior unless the user asks for a change.
+  - This page is for miscellaneous websites, not the Game Hub's game catalog.
+
+  CONTENT RULES
+  - Add or remove sites only when the user asks. Do not silently replace existing entries or invent URLs.
+  - Avoid duplicating a site already listed. Keep external links in the same card format, with target="_blank" and rel="noopener noreferrer".
+  - Do not move game entries here merely to work around the Game Hub's standalone-game rules.
+
+  BLOCKED STATUS
+  - Each site is an <a class="card"> inside #grid. data-blocked="true" marks a blocked site.
+  - The JavaScript adds a 🚫 badge and provides All, Unblocked, and Blocked filters.
+  - When the user reports a site is blocked, add data-blocked="true" to its card; do not delete it. When they report it works, remove that attribute.
+  - Keep the UNBLOCKED SITES and BLOCKED SITES comments accurate when moving cards.
+
+  EDITING / TESTING
+  - Preserve the existing card structure, icon/image behavior, search, status filters, and navigation between pages.
+  - Do not change index.html or natives.html while working on Misc Sites unless asked.
+  - After edits, check that search, status filters, page navigation, and external links still work.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Misc Sites — Game Hub Links</title>
+  <meta name="description" content="Miscellaneous sites to check out when you're bored.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    /* ---------- Colors (change these to re-theme the whole site) ---------- */
+    :root{
+      --bg:#eef0ff;
+      --ink:#16162a;
+      --muted:#575a7d;
+      --card:#ffffff;
+      --edge:#16162a;     /* outline color */
+      --pop:#16162a;      /* offset shadow color */
+      --focus:#7b61ff;
+    }
+    @media (prefers-color-scheme: dark){
+      :root{
+        --bg:#12131f;
+        --ink:#f3f3ff;
+        --muted:#a8acd0;
+        --card:#1d1f35;
+        --edge:#f3f3ff;
+        --pop:#7b61ff;
+        --focus:#ffd23f;
+      }
+    }
+
+    *{ box-sizing:border-box; }
+    html{ scroll-behavior:smooth; }
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--ink);
+      font-family:'DM Sans', system-ui, sans-serif;
+      line-height:1.5;
+    }
+    .wrap{ max-width:1000px; margin:0 auto; padding:48px 20px 60px; }
+
+    .nav{ display:flex; flex-wrap:wrap; gap:10px; margin:0 0 18px; }
+    .nav-link{
+      display:inline-block;
+      text-decoration:none;
+      font-weight:700;
+      font-size:14.5px;
+      padding:7px 15px;
+      color:var(--ink);
+      background:var(--card);
+      border:2.5px solid var(--edge);
+      border-radius:999px;
+      box-shadow:3px 3px 0 var(--edge);
+    }
+    .nav-link:hover{ transform:translate(-1px,-1px); box-shadow:4px 4px 0 var(--edge); }
+    .nav-link.active{ background:var(--ink); color:var(--bg); }
+
+    /* ---------- Top section ---------- */
+    h1{
+      font-family:'Fredoka', 'DM Sans', sans-serif;
+      font-weight:700;
+      font-size:clamp(44px, 9vw, 84px);
+      line-height:1;
+      margin:0 0 12px;
+      letter-spacing:-0.01em;
+    }
+    .intro{ font-size:18px; color:var(--muted); max-width:46ch; margin:0 0 6px; }
+    .byline{ font-size:15px; font-weight:700; color:var(--ink); margin:0 0 28px; }
+
+    .search{
+      display:block;
+      width:100%;
+      font:inherit;
+      font-size:20px;
+      padding:16px 20px;
+      color:var(--ink);
+      background:var(--card);
+      border:3px solid var(--edge);
+      border-radius:14px;
+      box-shadow:6px 6px 0 var(--pop);
+    }
+    .search::placeholder{ color:var(--muted); }
+    .search:focus-visible, .chip:focus-visible, .card:focus-visible, .nav-link:focus-visible{
+      outline:4px solid var(--focus);
+      outline-offset:3px;
+    }
+
+    .chips{ display:flex; flex-wrap:wrap; gap:10px; margin:26px 0 14px; }
+    .chip{
+      font:inherit;
+      font-weight:700;
+      font-size:15px;
+      padding:8px 16px;
+      color:var(--ink);
+      background:var(--card);
+      border:2px solid var(--edge);
+      border-radius:999px;
+      cursor:pointer;
+    }
+    .chip[aria-pressed="true"]{
+      background:var(--ink);
+      color:var(--bg);
+    }
+    .count{ color:var(--muted); font-size:14px; margin:0 0 18px; }
+
+    /* ---------- Cards ---------- */
+    .grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));
+      gap:22px;
+    }
+    .card{
+      --c:#ffd23f;
+      position:relative;
+      display:flex;
+      gap:16px;
+      align-items:center;
+      padding:16px;
+      text-decoration:none;
+      color:inherit;
+      background:var(--card);
+      border:3px solid var(--edge);
+      border-radius:16px;
+      box-shadow:6px 6px 0 var(--c);
+      transition:transform .12s ease, box-shadow .12s ease;
+    }
+    .card:hover{ transform:translate(-3px,-3px); box-shadow:9px 9px 0 var(--c); }
+    .card:active{ transform:translate(3px,3px); box-shadow:2px 2px 0 var(--c); }
+    .blocked-badge{
+      position:absolute;
+      top:-10px;
+      left:-10px;
+      width:28px;
+      height:28px;
+      display:grid;
+      place-items:center;
+      font-size:14px;
+      line-height:1;
+      background:#ff4d6d;
+      color:#ffffff;
+      border:2.5px solid var(--edge);
+      border-radius:999px;
+      box-shadow:2px 2px 0 var(--edge);
+      z-index:2;
+    }
+    .icon{
+      flex:none;
+      width:64px; height:64px;
+      display:grid; place-items:center;
+      font-size:32px;
+      background:var(--c);
+      border:3px solid var(--edge);
+      border-radius:14px;
+    }
+    .icon.logo{ background:#fff; padding:4px; }
+    .icon.logo img{ width:100%; height:100%; object-fit:contain; display:block; }
+    .card h2{
+      font-family:'Fredoka', 'DM Sans', sans-serif;
+      font-size:22px;
+      line-height:1.15;
+      margin:0 0 4px;
+    }
+    .card p{ margin:0; font-size:14.5px; color:var(--muted); }
+
+    .empty{ display:none; text-align:center; padding:50px 10px; color:var(--muted); }
+    .empty strong{ display:block; font-family:'Fredoka',sans-serif; font-size:24px; color:var(--ink); margin-bottom:4px; }
+
+    footer{ margin-top:50px; font-size:14px; color:var(--muted); }
+
+    @media (prefers-reduced-motion: reduce){
+      .card{ transition:none; }
+      html{ scroll-behavior:auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="nav" aria-label="Pages">
+      <a class="nav-link" href="index.html">Game Hub Links</a>
+      <a class="nav-link" href="natives.html">Game Hub Natives</a>
+      <a class="nav-link active" href="misc.html" aria-current="page">Misc Sites</a>
+    </nav>
+
+    <h1>Misc Sites</h1>
+    <p class="intro">Random sites to browse when you're bored. Pick one and look around.</p>
+    <p class="byline">Made by Ethan Burgess</p>
+
+    <input class="search" id="search" type="search" placeholder="Search sites..." aria-label="Search sites" autocomplete="off">
+
+    <div class="chips" id="status-chips" aria-label="Filter by unblocked status"></div>
+    <p class="count" id="count" aria-live="polite"></p>
+
+    <main class="grid" id="grid">
+
+      <!-- UNBLOCKED SITES (ordered by popularity) -->
+      <a class="card" data-img="https://www.google.com/s2/favicons?domain=maps.google.com&amp;sz=128" style="--c:#3bceac" href="https://maps.google.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🗺️</span>
+        <span><h2>Google Maps</h2><p>Explore streets, directions, and places around the world.</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.google.com/s2/favicons?domain=mcdonalds.com&amp;sz=128" style="--c:#ffd23f" href="https://www.mcdonalds.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🍟</span>
+        <span><h2>McDonald's</h2><p>Check out the menu, deals, and locations.</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.google.com/s2/favicons?domain=chick-fil-a.com&amp;sz=128" style="--c:#ff6b9d" href="https://www.chick-fil-a.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🐔</span>
+        <span><h2>Chick-fil-A</h2><p>Browse the menu, nutrition info, and nearby spots.</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.google.com/s2/favicons?domain=tacobell.com&amp;sz=128" style="--c:#b794f6" href="https://www.tacobell.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🌮</span>
+        <span><h2>Taco Bell</h2><p>Look through menu items, combos, and Cravings boxes.</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.google.com/s2/favicons?domain=wendys.com&amp;sz=128" style="--c:#a2b9ff" href="https://www.wendys.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🍔</span>
+        <span><h2>Wendy's</h2><p>Check out burgers, Frostys, and current menu items.</p></span>
+      </a>
+
+      <a class="card" data-img="https://www.google.com/s2/favicons?domain=arbys.com&amp;sz=128" style="--c:#ff9f43" href="https://www.arbys.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🥩</span>
+        <span><h2>Arby's</h2><p>Browse sandwiches, curly fries, and menu specials.</p></span>
+      </a>
+
+      <!-- BLOCKED SITES -->
+      <a class="card" data-blocked="true" data-img="https://www.google.com/s2/favicons?domain=earth.google.com&amp;sz=128" style="--c:#8fd14f" href="https://earth.google.com/" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🌐</span>
+        <span><h2>Google Earth</h2><p>Fly around a 3D globe and view satellite imagery.</p></span>
+      </a>
+
+    </main>
+
+    <div class="empty" id="empty"><strong>No sites found</strong>Try a different word, or pick "All".</div>
+
+    <footer>Made with HTML, CSS and a little JavaScript.</footer>
+  </div>
+
+  <script>
+    const search = document.getElementById('search');
+    const statusBox = document.getElementById('status-chips');
+    const count = document.getElementById('count');
+    const empty = document.getElementById('empty');
+    const cards = [...document.querySelectorAll('.card')];
+
+    let activeStatus = 'All';
+    const isBlocked = card => card.dataset.blocked === 'true';
+
+    cards.forEach(card => {
+      if (isBlocked(card)) {
+        const badge = document.createElement('span');
+        badge.className = 'blocked-badge';
+        badge.textContent = '🚫';
+        badge.title = 'Blocked';
+        badge.setAttribute('aria-label', 'Blocked');
+        card.prepend(badge);
+      }
+    });
+
+    cards.forEach(card => {
+      if (!card.dataset.img) return;
+      const icon = card.querySelector('.icon');
+      const img = new Image();
+      img.alt = '';
+      img.onload = () => {
+        icon.textContent = '';
+        icon.appendChild(img);
+        icon.classList.add('logo');
+      };
+      img.src = card.dataset.img;
+    });
+
+    ['All', 'Unblocked', 'Blocked'].forEach(status => {
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.textContent = status;
+      b.setAttribute('aria-pressed', status === 'All' ? 'true' : 'false');
+      b.addEventListener('click', () => {
+        statusBox.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b));
+        activeStatus = status;
+        update();
+      });
+      statusBox.appendChild(b);
+    });
+
+    function matchesStatus(card){
+      if (activeStatus === 'All') return true;
+      if (activeStatus === 'Unblocked') return !isBlocked(card);
+      return isBlocked(card);
+    }
+
+    function update(){
+      const q = search.value.trim().toLowerCase();
+      let shown = 0;
+      cards.forEach(card => {
+        const ok = matchesStatus(card) && card.textContent.toLowerCase().includes(q);
+        card.style.display = ok ? '' : 'none';
+        if (ok) shown++;
+      });
+      count.textContent = shown + (shown === 1 ? ' site' : ' sites');
+      empty.style.display = shown ? 'none' : 'block';
+    }
+
+    search.addEventListener('input', update);
+    update();
+  </script>
+</body>
+</html>
+```[cite: 11]

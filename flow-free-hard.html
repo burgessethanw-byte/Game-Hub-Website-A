@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flow Free Hard</title>
+<meta name="claude:search" content="A Flow Free style puzzle game. Drag to connect matching colored dots and fill every cell of the grid. Twenty winding, procedurally generated levels grow from 5x5 to 10x10 with more colors. Dark neon look, similar to Numberlink.">
+<style>
+  :root { color-scheme: dark; --bg: #0d0f1a; --bg2: #1a1e32; }
+  :root { box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  html, body { margin: 0; height: 100%; background: radial-gradient(circle at 50% 0%, var(--bg2) 0%, var(--bg) 70%); display: flex; align-items: center; justify-content: center; font-family: 'Segoe UI', system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; touch-action: none; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script>
+(() => {
+'use strict';
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const COLORS = ['#ff4757','#1e90ff','#2ed573','#ffa502','#a29bfe','#00e5ff','#ffd32a','#e056fd','#ff9ff3','#8bc34a','#ff7f50','#c8d6e5'];
+
+// Grid size and number of colors for each of the 20 levels
+const PLAN = [
+  [4,4],[4,4],[5,4],[5,5],[5,5],[6,5],[6,6],[6,6],[6,7],[7,6],
+  [7,7],[7,7],[7,8],[8,7],[8,8],[8,8],[8,9],[9,8],[9,9],[9,9]
+];
+
+// --- Seeded RNG so each level is the same every time ---
+function rng(seed) {
+  return () => {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// Build a random winding path through every cell (backbite algorithm),
+// then cut it into pieces. Each piece becomes one color, so the level is always solvable.
+function generate(index) {
+  const [n, k] = PLAN[index];
+  const rand = rng(1234 + index * 97);
+  let path = [];
+  for (let r = 0; r < n; r++)
+    for (let i = 0; i < n; i++) path.push({ r, c: r % 2 ? n - 1 - i : i });
+
+  const indexOf = (p, r, c) => p.findIndex(q => q.r === r && q.c === c);
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+  for (let it = 0; it < n * n * 8; it++) {
+    const flip = rand() < 0.5;
+    if (flip) path.reverse();
+    const h = path[0];
+    const [dr, dc] = dirs[Math.floor(rand() * 4)];
+    const nr = h.r + dr, nc = h.c + dc;
+    if (nr >= 0 && nr < n && nc >= 0 && nc < n) {
+      const j = indexOf(path, nr, nc);
+      if (j > 1) path = path.slice(0, j).reverse().concat(path.slice(j));
+    }
+    if (flip) path.reverse();
+  }
+
+  const minLen = 3;
+  const lens = Array(k).fill(minLen);
+  let extra = n * n - minLen * k;
+  while (extra-- > 0) lens[Math.floor(rand() * k)]++;
+
+  const dots = [];
+  let pos = 0;
+  lens.forEach((len, color) => {
+    const a = path[pos], b = path[pos + len - 1];
+    dots.push({ color, r: a.r, c: a.c }, { color, r: b.r, c: b.c });
+    pos += len;
+  });
+  return { size: n, dots };
+}
+
+const LEVELS = Array.from({ length: PLAN.length }, (_, i) => generate(i));
+
+// --- Game State ---
+let size = 5, grid = [], dotsList = [], paths = [];
+let currentLevel = 0, isWin = false, isDragging = false, currentPath = null, currentColor = 0;
+let cellSize = 50, gridX = 0, gridY = 0;
+let resetBox = { x: 0, y: 0, w: 0, h: 0 };\nlet saveBox = { x: 0, y: 0, w: 0, h: 0 };\nlet loadBox = { x: 0, y: 0, w: 0, h: 0 };\nconst SAVE_KEY = 'flow-free-hard-save-v1';
+
+function resize() {
+  const maxW = Math.min(window.innerWidth - 20, 640);
+  const maxH = Math.min(window.innerHeight - 20, 860);
+  cellSize = Math.floor(Math.min((maxW - 40) / size, (maxH - 130) / size));
+  cellSize = Math.max(24, Math.min(cellSize, 70));
+  canvas.width = cellSize * size + 40;
+  canvas.height = cellSize * size + 130;
+  gridX = 20;
+  gridY = 90;
+}
+
+function makeSaveData() {
+  return {
+    version: 1,
+    currentLevel,
+    paths: paths.map(path => path.map(p => ({ r: p.r, c: p.c }))),
+    isWin
+  };
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(makeSaveData()));
+  } catch (err) {
+    console.warn('Could not save progress in this browser.', err);
+  }
+}
+
+function downloadSaveFile() {
+  const data = JSON.stringify(makeSaveData(), null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'flow-free-hard-save.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function restoreSave(data) {
+  if (!data || data.version !== 1 ||
+      !Number.isInteger(data.currentLevel) ||
+      data.currentLevel < 0 || data.currentLevel >= LEVELS.length ||
+      !Array.isArray(data.paths)) {
+    throw new Error('This is not a valid Flow Free Hard save file.');
+  }
+
+  loadLevel(data.currentLevel);
+  for (let color = 0; color < COLORS.length; color++) {
+    const savedPath = data.paths[color];
+    if (!Array.isArray(savedPath)) continue;
+    const cleanPath = [];
+    for (const point of savedPath) {
+      if (!point || !Number.isInteger(point.r) || !Number.isInteger(point.c) ||
+          point.r < 0 || point.r >= size || point.c < 0 || point.c >= size) break;
+      const previous = cleanPath[cleanPath.length - 1];
+      if (previous && Math.abs(previous.r - point.r) + Math.abs(previous.c - point.c) !== 1) break;
+      if (cleanPath.some(p => p.r === point.r && p.c === point.c)) break;
+      const occupied = grid[point.r][point.c];
+      const endpoint = dotAt(point.r, point.c);
+      if (occupied !== null || (endpoint && endpoint.color !== color)) break;
+      cleanPath.push({ r: point.r, c: point.c });
+      grid[point.r][point.c] = color;
+    }
+    paths[color] = cleanPath;
+  }
+  isWin = !!data.isWin;
+  isDragging = false;
+  currentPath = null;
+  if (isWin) checkWin();
+  saveProgress();
+}
+
+function loadSaveFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      restoreSave(JSON.parse(reader.result));
+    } catch (err) {
+      alert(err.message || 'Could not read that save file.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+const saveInput = document.createElement('input');
+saveInput.type = 'file';
+saveInput.accept = '.json,application/json';
+saveInput.style.display = 'none';
+saveInput.addEventListener('change', () => {
+  loadSaveFile(saveInput.files && saveInput.files[0]);
+  saveInput.value = '';
+});
+document.body.appendChild(saveInput);
+
+function loadLevel(i) {
+  currentLevel = i;
+  size = LEVELS[i].size;
+  dotsList = JSON.parse(JSON.stringify(LEVELS[i].dots));
+  paths = Array.from({ length: COLORS.length }, () => []);
+  grid = Array.from({ length: size }, () => Array(size).fill(null));
+  isWin = false; isDragging = false; currentPath = null;
+  resize();
+}
+function nextLevel() { loadLevel((currentLevel + 1) % LEVELS.length); }
+
+function getPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  return { x: (e.clientX - rect.left) * canvas.width / rect.width, y: (e.clientY - rect.top) * canvas.height / rect.height };
+}
+function getGridPos(e) {
+  const p = getPos(e);
+  const r = Math.floor((p.y - gridY) / cellSize), c = Math.floor((p.x - gridX) / cellSize);
+  return r >= 0 && r < size && c >= 0 && c < size ? { r, c } : null;
+}
+const dotAt = (r, c) => dotsList.find(d => d.r === r && d.c === c);
+
+function checkWin() {
+  if (isWin) return;
+  for (let i = 0; i < COLORS.length; i++) {
+    const ds = dotsList.filter(d => d.color === i);
+    if (ds.length !== 2) continue;
+    const p = paths[i];
+    if (!p || p.length < 2) return;
+    const s = p[0], e = p[p.length - 1];
+    const hit = (q) => ds.some(d => d.r === q.r && d.c === q.c);
+    if (!hit(s) || !hit(e) || (s.r === e.r && s.c === e.c)) return;
+  }
+  for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) if (grid[r][c] === null) return;
+  isWin = true;
+}
+
+function clearPath(color, from = 0) {
+  const p = paths[color];
+  for (let i = from; i < p.length; i++) grid[p[i].r][p[i].c] = null;
+}
+
+function pointerDown(e) {
+  e.preventDefault();
+  if (isWin) { nextLevel(); return; }
+  const pt = getPos(e);
+  if (pt.x > resetBox.x && pt.x < resetBox.x + resetBox.w && pt.y > resetBox.y && pt.y < resetBox.y + resetBox.h) { loadLevel(currentLevel); return; }
+  if (pt.x > saveBox.x && pt.x < saveBox.x + saveBox.w && pt.y > saveBox.y && pt.y < saveBox.y + saveBox.h) { saveProgress(); downloadSaveFile(); return; }
+  if (pt.x > loadBox.x && pt.x < loadBox.x + loadBox.w && pt.y > loadBox.y && pt.y < loadBox.y + loadBox.h) { saveInput.click(); return; }
+  const pos = getGridPos(e);
+  if (!pos) return;
+  const { r, c } = pos;
+  const dot = dotAt(r, c);
+  if (dot) {
+    currentColor = dot.color;
+    clearPath(currentColor);
+    currentPath = [{ r, c }];
+    paths[currentColor] = currentPath;
+    grid[r][c] = currentColor;
+    isDragging = true;
+  } else if (grid[r][c] !== null) {
+    const color = grid[r][c];
+    const idx = paths[color].findIndex(p => p.r === r && p.c === c);
+    if (idx !== -1) {
+      currentColor = color;
+      clearPath(color, idx + 1);
+      currentPath = paths[color].slice(0, idx + 1);
+      paths[color] = currentPath;
+      isDragging = true;
+    }
+  }
+}
+
+function pointerMove(e) {
+  e.preventDefault();
+  if (!isDragging || isWin) return;
+  const pos = getGridPos(e);
+  if (!pos) return;
+  const { r, c } = pos;
+  const last = currentPath[currentPath.length - 1];
+  if (last.r === r && last.c === c) return;
+  if (Math.abs(last.r - r) + Math.abs(last.c - c) !== 1) return;
+
+  const idx = currentPath.findIndex(p => p.r === r && p.c === c);
+  if (idx !== -1) {
+    clearPath(currentColor, idx + 1);
+    currentPath = currentPath.slice(0, idx + 1);
+    paths[currentColor] = currentPath;
+    return;
+  }
+  if (grid[r][c] !== null) return;
+  const d = dotAt(r, c);
+  if (d && d.color !== currentColor) return;
+
+  currentPath.push({ r, c });
+  paths[currentColor] = currentPath;
+  grid[r][c] = currentColor;
+  if (d) { isDragging = false; currentPath = null; checkWin(); }
+}
+
+function pointerUp(e) {
+  if (!isDragging) return;
+  isDragging = false; currentPath = null;
+  checkWin();
+}
+
+canvas.addEventListener('pointerdown', pointerDown);
+canvas.addEventListener('pointermove', pointerMove);
+window.addEventListener('pointerup', pointerUp);
+window.addEventListener('pointercancel', pointerUp);
+window.addEventListener('resize', resize);
+window.addEventListener('keydown', e => { if (e.key === 'r' || e.key === 'R') loadLevel(currentLevel); });
+
+// --- Drawing ---
+const cx = (c) => gridX + c * cellSize + cellSize / 2;
+const cy = (r) => gridY + r * cellSize + cellSize / 2;
+
+function drawPath(path, color) {
+  if (path.length < 2) return;
+  ctx.save();
+  ctx.shadowColor = color; ctx.shadowBlur = 15;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [stroke, w] of [[color + '88', 0.8], [color, 0.5]]) {
+    ctx.beginPath();
+    ctx.strokeStyle = stroke; ctx.lineWidth = cellSize * w;
+    ctx.moveTo(cx(path[0].c), cy(path[0].r));
+    for (let i = 1; i < path.length; i++) ctx.lineTo(cx(path[i].c), cy(path[i].r));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawDot(x, y, color) {
+  ctx.save();
+  ctx.shadowColor = color; ctx.shadowBlur = 20;
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(x, y, cellSize * 0.35, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.beginPath(); ctx.arc(x - cellSize * 0.1, y - cellSize * 0.1, cellSize * 0.1, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function draw() {
+  ctx.fillStyle = '#0d0f1a';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+    ctx.fillStyle = '#1a1e32';
+    ctx.beginPath();
+    ctx.roundRect(gridX + c * cellSize + 2, gridY + r * cellSize + 2, cellSize - 4, cellSize - 4, 8);
+    ctx.fill();
+    ctx.strokeStyle = '#2a2e45'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+
+  for (let i = 0; i < COLORS.length; i++) if (paths[i] && paths[i].length > 1) drawPath(paths[i], COLORS[i]);
+  for (const d of dotsList) drawDot(cx(d.c), cy(d.r), COLORS[d.color]);
+
+  let filled = 0;
+  for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) if (grid[r][c] !== null) filled++;
+  let linked = 0, total = 0;
+  for (let i = 0; i < COLORS.length; i++) {
+    if (!dotsList.some(d => d.color === i)) continue;
+    total++;
+    const p = paths[i];
+    if (p.length > 1 && dotsList.some(d => d.color === i && d.r === p[p.length - 1].r && d.c === p[p.length - 1].c) && !(p[0].r === p[p.length - 1].r && p[0].c === p[p.length - 1].c)) linked++;
+  }
+
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 26px "Segoe UI", sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('FLOW FREE', 20, 18);
+  ctx.fillStyle = '#00e5ff'; ctx.font = 'bold 17px "Segoe UI", sans-serif'; ctx.textAlign = 'right';
+  ctx.fillText(`LEVEL ${currentLevel + 1} / ${LEVELS.length}`, canvas.width - 20, 20);
+  ctx.fillStyle = '#8892b0'; ctx.font = 'bold 13px "Segoe UI", sans-serif';
+  ctx.fillText(`FLOWS ${linked}/${total}   FILLED ${filled}/${size * size}`, canvas.width - 20, 46);
+
+  resetBox = { x: 20, y: 52, w: 70, h: 26 };
+  ctx.strokeStyle = '#8892b0'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(resetBox.x, resetBox.y, resetBox.w, resetBox.h, 8); ctx.stroke();
+  ctx.fillStyle = '#8892b0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('RESET', resetBox.x + resetBox.w / 2, resetBox.y + resetBox.h / 2 + 1);
+
+  if (isWin) {
+    ctx.fillStyle = 'rgba(13,15,26,0.92)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#00e5ff'; ctx.font = 'bold 38px "Segoe UI", sans-serif';
+    ctx.shadowColor = '#00e5ff'; ctx.shadowBlur = 30;
+    ctx.fillText('LEVEL COMPLETE!', canvas.width / 2, canvas.height / 2 - 20);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = `rgba(255,255,255,${0.5 + 0.5 * Math.sin(Date.now() / 200)})`;
+    ctx.font = 'bold 18px "Segoe UI", sans-serif';
+    ctx.fillText('TAP ANYWHERE TO CONTINUE', canvas.width / 2, canvas.height / 2 + 36);
+  }
+}
+
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    this.beginPath(); this.moveTo(x + r, y);
+    this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r);
+    this.closePath(); return this;
+  };
+}
+
+loadLevel(0);
+(function loop() { draw(); requestAnimationFrame(loop); })();
+})();
+</script>
+</body>
+</html>

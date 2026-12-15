@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Game Hub Natives</title>
+  <meta name="description" content="Standalone native HTML games in Game Hub Natives.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#eef0ff;
+      --ink:#16162a;
+      --muted:#575a7d;
+      --card:#ffffff;
+      --edge:#16162a;
+      --pop:#16162a;
+      --focus:#7b61ff;
+    }
+    @media (prefers-color-scheme: dark){
+      :root{
+        --bg:#12131f;
+        --ink:#f3f3ff;
+        --muted:#a8acd0;
+        --card:#1d1f35;
+        --edge:#f3f3ff;
+        --pop:#7b61ff;
+        --focus:#ffd23f;
+      }
+    }
+
+    *{ box-sizing:border-box; }
+    html{ scroll-behavior:smooth; }
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--ink);
+      font-family:'DM Sans', system-ui, sans-serif;
+      line-height:1.5;
+    }
+    .wrap{ max-width:1000px; margin:0 auto; padding:48px 20px 60px; }
+
+    .nav{ display:flex; flex-wrap:wrap; gap:10px; margin:0 0 18px; }
+    .nav-link{
+      display:inline-block;
+      text-decoration:none;
+      font-weight:700;
+      font-size:14.5px;
+      padding:7px 15px;
+      color:var(--ink);
+      background:var(--card);
+      border:2.5px solid var(--edge);
+      border-radius:999px;
+      box-shadow:3px 3px 0 var(--edge);
+    }
+    .nav-link:hover{ transform:translate(-1px,-1px); box-shadow:4px 4px 0 var(--edge); }
+    .nav-link.active{ background:var(--ink); color:var(--bg); }
+
+    h1{
+      font-family:'Fredoka', 'DM Sans', sans-serif;
+      font-weight:700;
+      font-size:clamp(44px, 9vw, 84px);
+      line-height:1;
+      margin:0 0 12px;
+      letter-spacing:-0.01em;
+    }
+    .intro{ font-size:18px; color:var(--muted); max-width:46ch; margin:0 0 6px; }
+    .byline{ font-size:15px; font-weight:700; color:var(--ink); margin:0 0 28px; }
+
+    .search{
+      display:block;
+      width:100%;
+      font:inherit;
+      font-size:20px;
+      padding:16px 20px;
+      color:var(--ink);
+      background:var(--card);
+      border:3px solid var(--edge);
+      border-radius:14px;
+      box-shadow:6px 6px 0 var(--pop);
+    }
+    .search::placeholder{ color:var(--muted); }
+    .search:focus-visible, .chip:focus-visible, .card:focus-visible, .nav-link:focus-visible{
+      outline:4px solid var(--focus);
+      outline-offset:3px;
+    }
+
+    .chips{ display:flex; flex-wrap:wrap; gap:10px; margin:26px 0 10px; }
+    .chips.status{ margin:0 0 14px; }
+    .chip{
+      font:inherit;
+      font-weight:700;
+      font-size:15px;
+      padding:8px 16px;
+      color:var(--ink);
+      background:var(--card);
+      border:2px solid var(--edge);
+      border-radius:999px;
+      cursor:pointer;
+    }
+    .chip[aria-pressed="true"]{
+      background:var(--ink);
+      color:var(--bg);
+    }
+    .chips.sub{
+      margin:0 0 12px 6px;
+      padding-left:14px;
+      border-left:3px solid var(--edge);
+    }
+    .chips.sub[hidden]{ display:none; }
+    .chips.sub .chip{ font-size:14px; padding:5px 13px; }
+    .count{ color:var(--muted); font-size:14px; margin:0 0 18px; }
+
+    .grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));
+      gap:22px;
+    }
+    .card{
+      --c:#ffd23f;
+      position:relative;
+      display:flex;
+      gap:16px;
+      align-items:center;
+      padding:16px;
+      text-decoration:none;
+      color:inherit;
+      background:var(--card);
+      border:3px solid var(--edge);
+      border-radius:16px;
+      box-shadow:6px 6px 0 var(--shadow-color, var(--c));
+      transition:transform .12s ease, box-shadow .12s ease;
+    }
+    .card.multi-shadow{
+      box-shadow:none;
+    }
+    .card.multi-shadow::before{
+      content:"";
+      position:absolute;
+      top:6px;
+      left:6px;
+      right:-6px;
+      bottom:-6px;
+      border-radius:13px;
+      background:var(--shadow-gradient);
+      z-index:-1;
+    }
+    .card.multi-shadow:hover::before{
+      top:9px;
+      left:9px;
+      right:-9px;
+      bottom:-9px;
+    }
+    .card.multi-shadow:active::before{
+      top:2px;
+      left:2px;
+      right:-2px;
+      bottom:-2px;
+    }
+    .blocked-badge{
+      position:absolute;
+      top:-10px;
+      left:-10px;
+      width:28px;
+      height:28px;
+      display:grid;
+      place-items:center;
+      font-size:14px;
+      line-height:1;
+      background:#ff4d6d;
+      color:#ffffff;
+      border:2.5px solid var(--edge);
+      border-radius:999px;
+      box-shadow:2px 2px 0 var(--edge);
+      z-index:2;
+    }
+    .recommended-badge{
+      position:absolute;
+      top:8px;
+      left:8px;
+      max-width:calc(100% - 16px);
+      box-sizing:border-box;
+      padding:3px 10px;
+      font-size:11px;
+      font-weight:700;
+      line-height:1.3;
+      white-space:nowrap;
+      background:#ffe08a;
+      color:#16162a;
+      border:2.5px solid var(--edge);
+      border-radius:999px;
+      box-shadow:2px 2px 0 var(--edge);
+      z-index:2;
+    }
+    .card[data-recommended="true"]{
+      padding-top:40px;
+    }
+    .icon{
+      flex:none;
+      width:64px; height:64px;
+      display:grid; place-items:center;
+      font-size:32px;
+      background:var(--c);
+      border:3px solid var(--edge);
+      border-radius:14px;
+    }
+    .icon.logo{ background:#fff; padding:4px; }
+    .icon.logo img{ width:100%; height:100%; max-width:100%; max-height:100%; object-fit:contain; display:block; }
+    .card h2{
+      font-family:'Fredoka', 'DM Sans', sans-serif;
+      font-size:22px;
+      line-height:1.15;
+      margin:0 0 4px;
+    }
+    .card p{ margin:0; font-size:14.5px; color:var(--muted); }
+    .tag{
+      display:inline-block;
+      margin-top:8px;
+      font-size:12.5px;
+      font-weight:700;
+      padding:2px 10px;
+      border-radius:999px;
+      background:#e5e7eb;
+      color:#16162a;
+    }
+    .tag + .tag{ margin-left:6px; }
+
+    .tag.type[data-tag="Mash ups"]{
+      background:#000000;
+      color:#ffffff;
+      border:2px solid #ffffff;
+      padding:0 9px;
+      position:absolute;
+      bottom:9px;
+      left:12px;
+      margin:0;
+    }
+    .tag.type[data-tag="Multiplayer"]{
+      background:#ffffff;
+      color:#16162a;
+      border:2px solid #16162a;
+      padding:0 9px;
+      position:absolute;
+      bottom:9px;
+      left:12px;
+      margin:0;
+    }
+    .tag.type[data-tag="Mash ups"] + .tag.type[data-tag="Multiplayer"]{
+      left: auto;
+      margin-left:0;
+    }
+    .card:has(.tag.type[data-tag="Mash ups"], .tag.type[data-tag="Multiplayer"]){
+      padding-bottom:42px;
+    }
+    .tag.type[data-tag="Skill"]{ background:#9be7ff; }
+    .tag.type[data-tag="Idle"]{ background:#ffc6ff; }
+    .tag.type[data-tag="Knowledge"]{ background:#b9fbc0; }
+    .tag.sub-puzzle{ background:#a2b9ff; }
+    .tag.sub-strategy{ background:#ffcf99; }
+    .tag.sub-sandbox{ background:#b9fbc0; }
+
+    .empty{ display:none; text-align:center; padding:50px 10px; color:var(--muted); }
+    .empty strong{ display:block; font-family:'Fredoka',sans-serif; font-size:24px; color:var(--ink); margin-bottom:4px; }
+
+    footer{ margin-top:50px; font-size:14px; color:var(--muted); }
+
+    @media (prefers-reduced-motion: reduce){
+      .card{ transition:none; }
+      html{ scroll-behavior:auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="nav" aria-label="Pages">
+      <a class="nav-link" href="index.html">Game Hub Links</a>
+      <a class="nav-link active" href="natives.html" aria-current="page">Game Hub Natives</a>
+      <a class="nav-link" href="misc.html">Misc Sites</a>
+    </nav>
+
+    <h1>Game Hub Natives</h1>
+    <p class="intro">Native HTML games built right into this site. Pick one and play.</p>
+    <p class="byline">Made by Ethan Burgess</p>
+
+    <input class="search" id="search" type="search" placeholder="Search games..." aria-label="Search games" autocomplete="off">
+
+    <div class="chips" id="chips" aria-label="Filter by type"></div>
+    <div class="chips status" id="status-chips" aria-label="Filter by unblocked status"></div>
+    <div class="chips sub" id="subchips" aria-label="Filter by sub-type" hidden></div>
+    <p class="count" id="count" aria-live="polite"></p>
+
+    <main class="grid" id="grid">
+      <!-- UNBLOCKED GAMES FIRST -->
+      <a class="card" data-img="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSjAyA80fohfL3-mgb0xylTBunfldUj6fZDH3laSzsaBQ&s=10" style="--c:#00e5ff" data-cat="Skill, Knowledge" data-sub="Strategy,Puzzle" href="deepseek_html_20261212_6d1743.html" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🟦</span>
+        <span><h2>BLockbast</h2><p>Place neon block shapes on an 8x8 grid to clear rows, columns, and combos.</p></span>
+      </a>
+
+      <a class="card" data-img="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRHcWw5R79yuSNNg72pPhlSSAP1wpvLFJo2WS1V2YIdDw&s=10" style="--c:#a29bfe" data-cat="Knowledge" data-sub="Puzzle" href="flow-free-hard.html" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🌈</span>
+        <span><h2>Flow Free</h2><p>Connect matching colored dots and fill every cell across 20 levels. Save and load your progress.</p></span>
+      </a>
+
+      <a class="card" data-img="Sky Hopper.PNG" style="--c:#4fd1a5" data-cat="Skill" href="deepseek_html_20261212_64c3fc.html" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🚀</span>
+        <span><h2>Sky Hopper</h2><p>Jump, double jump, collect coins, and dodge spikes and enemies across 10 levels.</p></span>
+      </a>
+
+      <a class="card" data-img="burgers-icon.webp" style="--c:#ffbf69" data-cat="Skill" href="asteroids.html" target="_blank" rel="noopener noreferrer">
+        <span class="icon logo" aria-hidden="true"><img src="burgers-icon.webp" alt=""></span>
+        <span><h2>Burgers</h2><p>Blast drifting burgers, dodge nuggets and fries, and chase the high score as levels get harder.</p></span>
+      </a>
+
+      <a class="card" data-img="tiny-town-icon.png" style="--c:#ff9fbd" data-cat="Knowledge" data-sub="Strategy,Sandbox" href="tiny-town.html" target="_blank" rel="noopener noreferrer">
+        <span class="icon logo" aria-hidden="true"><img src="tiny-town-icon.png" alt=""></span>
+        <span><h2>Tiny Town</h2><p>Build and grow a town with roads, homes, shops, factories, and more.</p></span>
+      </a>
+
+      <a class="card" data-img="" style="--c:#7b61ff" data-cat="Idle" href="cosmic-clicker.html" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🪐</span>
+        <span><h2>Cosmic Clicker</h2><p>Mine crystals, buy upgrades, and fly to bigger worlds. Save and load your progress.</p></span>
+      </a>
+
+      <a class="card" data-img="" style="--c:#ffd23f" data-cat="Skill" data-sub="Strategy" href="retrobowle.html" target="_blank" rel="noopener noreferrer">
+        <span class="icon" aria-hidden="true">🏈</span>
+        <span><h2>RetroBowle</h2><p>Play a season of retro football. Pass, run, upgrade your team, and chase the championship.</p></span>
+      </a>
+    </main>
+
+    <div class="empty" id="empty"><strong>No games found</strong>Try a different word, or pick "All".</div>
+    <footer>Made with HTML, CSS and a little JavaScript.</footer>
+  </div>
+
+  <script>
+    const search = document.getElementById('search');
+    const chipBox = document.getElementById('chips');
+    const statusBox = document.getElementById('status-chips');
+    const subBox = document.getElementById('subchips');
+    const count = document.getElementById('count');
+    const empty = document.getElementById('empty');
+    const cards = [...document.querySelectorAll('.card')];
+
+    let activeType = 'All';
+    let activeStatus = 'All';
+    let activeSub = 'All';
+
+    const catsOf = card => card.dataset.cat.split(',').map(s => s.trim());
+    const isBlocked = card => card.dataset.blocked === 'true';
+
+    cards.forEach(card => {
+      if (card.dataset.recommended === "true") {
+        const badge = document.createElement("span");
+        badge.className = "recommended-badge";
+        badge.textContent = "⭐ Recommended by creator";
+        badge.title = "Recommended by creator";
+        badge.setAttribute("aria-label", "Recommended by creator");
+        card.prepend(badge);
+      }
+      if (isBlocked(card)) {
+        const badge = document.createElement('span');
+        badge.className = 'blocked-badge';
+        badge.textContent = '🚫';
+        badge.title = 'Blocked';
+        badge.setAttribute('aria-label', 'Blocked');
+        card.prepend(badge);
+      }
+
+      const box = card.querySelector(':scope > span:not(.icon):not(.blocked-badge):not(.recommended-badge)');
+      catsOf(card)
+        .filter(type => type !== 'Blocked' && type !== 'Knowledge')
+        .forEach(type => {
+          const t = document.createElement('span');
+          t.className = 'tag type';
+          t.dataset.tag = type;
+          t.textContent = type;
+          if (type === 'Mash ups' || type === 'Multiplayer') t.classList.add('corner-tag');
+          box.appendChild(t);
+        });
+      if (card.dataset.sub && card.dataset.sub !== 'Blocked') {
+        card.dataset.sub.split(',').map(s => s.trim()).filter(Boolean).forEach(sub => {
+          const t = document.createElement('span');
+          t.className = 'tag sub-' + sub.toLowerCase();
+          t.textContent = sub;
+          box.appendChild(t);
+        });
+      }
+    });
+
+    cards.forEach(card => {
+      const cornerTags = [...card.querySelectorAll('.corner-tag')];
+      cornerTags.forEach((tag, index) => {
+        tag.style.left = `${12 + index * (tag.offsetWidth + 6)}px`;
+      });
+    });
+
+    const tagColors = {
+      "Mash ups": "#000000",
+      "Multiplayer": "#ffffff",
+      "Skill": "#9be7ff",
+      "Idle": "#ffc6ff",
+      "Puzzle": "#a2b9ff",
+      "Strategy": "#ffcf99",
+      "Sandbox": "#b9fbc0"
+    };
+    cards.forEach(card => {
+      const visibleTags = [...card.querySelectorAll('.tag.type, .tag[class*="sub-"]')];
+      const colors = visibleTags.map(tag => {
+        const key = tag.dataset.tag || (tag.classList.contains('sub-puzzle') ? 'Puzzle' : tag.classList.contains('sub-strategy') ? 'Strategy' : 'Sandbox');
+        return tagColors[key];
+      }).filter(Boolean);
+      if (colors.length === 1) {
+        card.style.setProperty('--shadow-color', colors[0]);
+      } else if (colors.length > 1) {
+        let stops;
+        if (colors.length === 2) {
+          stops = `${colors[0]} 0%, ${colors[0]} 35%, ${colors[1]} 100%`;
+        } else {
+          stops = colors.map((color, i) => `${color} ${i / (colors.length - 1) * 100}%`).join(', ');
+        }
+        card.style.setProperty('--shadow-gradient', `linear-gradient(135deg, ${stops})`);
+        card.classList.add('multi-shadow');
+      }
+    });
+
+    cards.forEach(card => {
+      if (!card.dataset.img) return;
+      const icon = card.querySelector('.icon');
+      const img = new Image();
+      img.alt = '';
+      img.onload = () => {
+        icon.textContent = '';
+        icon.appendChild(img);
+        icon.classList.add('logo');
+      };
+      img.src = card.dataset.img;
+    });
+
+    function makeChip(label, row, onPick){
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.textContent = label;
+      b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', () => {
+        row.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b));
+        onPick();
+      });
+      row.appendChild(b);
+      return b;
+    }
+
+    const found = new Set(cards.flatMap(catsOf).filter(t => t !== 'Blocked'));
+    const order = ['Mash ups', 'Multiplayer', 'Knowledge', 'Skill', 'Idle'];
+    const types = ['All'];
+    order.forEach(t => { if (found.has(t)) types.push(t); });
+    found.forEach(t => { if (!types.includes(t)) types.push(t); });
+
+    types.forEach(type => {
+      const b = makeChip(type, chipBox, () => {
+        activeType = type;
+        activeSub = 'All';
+        buildSubRow();
+        update();
+      });
+      if (type === 'All') b.setAttribute('aria-pressed', 'true');
+    });
+
+    ['All', 'Unblocked', 'Blocked'].forEach(status => {
+      const b = makeChip(status, statusBox, () => {
+        activeStatus = status;
+        update();
+      });
+      if (status === 'All') b.setAttribute('aria-pressed', 'true');
+    });
+
+    function buildSubRow(){
+      subBox.innerHTML = '';
+      if (activeType !== 'Knowledge') {
+        subBox.hidden = true;
+        return;
+      }
+      const inTab = cards.filter(c => catsOf(c).includes('Knowledge') && c.dataset.sub);
+      const names = [...new Set(inTab.flatMap(c => c.dataset.sub.split(',').map(s => s.trim()).filter(Boolean)))];
+      subBox.hidden = names.length === 0;
+      if (!names.length) return;
+      ['All ' + activeType, ...names].forEach((label, i) => {
+        const b = makeChip(label, subBox, () => {
+          activeSub = i === 0 ? 'All' : label;
+          update();
+        });
+        if (i === 0) b.setAttribute('aria-pressed', 'true');
+      });
+    }
+
+    function matchesStatus(card){
+      if (activeStatus === 'All') return true;
+      if (activeStatus === 'Unblocked') return !isBlocked(card);
+      return isBlocked(card);
+    }
+
+    function update(){
+      const q = search.value.trim().toLowerCase();
+      let shown = 0;
+      cards.forEach(card => {
+        const ok = (activeType === 'All' || catsOf(card).includes(activeType))
+                && matchesStatus(card)
+                && (activeSub === 'All' || card.dataset.sub === activeSub)
+                && card.textContent.toLowerCase().includes(q);
+        card.style.display = ok ? '' : 'none';
+        if (ok) shown++;
+      });
+      count.textContent = shown + (shown === 1 ? ' game' : ' games');
+      empty.style.display = shown ? 'none' : 'block';
+    }
+
+    search.addEventListener('input', update);
+    update();
+  </script>
+</body>
+</html>
